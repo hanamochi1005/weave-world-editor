@@ -3691,16 +3691,15 @@ html.welcome-mode .content {
 <div id="quickbarUnsavedLayer" role="dialog" aria-modal="true" aria-labelledby="quickbarUnsavedTitle"><div class="quickbar-unsaved-modal"><h3 id="quickbarUnsavedTitle">尚有內容未保存</h3><p>文章仍有尚未保存的修改。請先保存後再離開，避免內容遺失。</p><div class="quickbar-unsaved-actions"><button type="button" id="quickbarUnsavedCancel">繼續編輯</button><button type="button" class="primary" id="quickbarUnsavedSave">保存並離開</button></div></div></div>
 
 <style id="wyw-github-sync-style">
-#wywSyncBtn{position:fixed;left:16px;bottom:16px;z-index:9998;padding:10px 16px;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:var(--text,#333);box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer;font-size:14px}
-#wywSyncPanel{position:fixed;left:16px;bottom:64px;z-index:9999;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 96px);overflow:auto;background:var(--surface,#fff);color:var(--text,#333);border:1px solid var(--line,#ccc);border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.25);padding:16px;font-size:14px;line-height:1.6}
-#wywSyncPanel[hidden]{display:none}
-#wywSyncPanel h3{margin:0 0 8px;font-size:16px}
-#wywSyncPanel input[type=password]{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit}
-#wywSyncPanel .wyw-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-#wywSyncPanel button{padding:7px 12px;border-radius:8px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;cursor:pointer}
-#wywSyncPanel button.primary{background:var(--accent,#8a6d4b);color:#fff;border-color:transparent}
-#wywSyncPanel .wyw-status{white-space:pre-line;background:rgba(127,127,127,.12);border-radius:8px;padding:8px 10px;margin:8px 0}
-#wywSyncPanel .wyw-note{color:var(--muted,#777);font-size:12.5px}
+/* GitHub 同步區段：融入偏好設定卡片，不用懸浮窗 */
+#settings-github .wyw-status{white-space:pre-line;background:rgba(127,127,127,.12);border-radius:8px;padding:10px 12px;margin:0 0 14px;line-height:1.6}
+#settings-github label{display:block;margin:0 0 4px}
+#settings-github input[type=password]{width:100%;box-sizing:border-box;padding:9px 10px;margin-top:6px;border:1px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit;font:inherit}
+#settings-github .wyw-row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#settings-github button{padding:8px 14px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--surface,transparent);color:inherit;cursor:pointer;font:inherit}
+#settings-github button.primary{background:var(--accent,#8a6d4b);color:#fff;border-color:transparent}
+#settings-github h3{margin:20px 0 8px;font-size:15px}
+#settings-github .wyw-note{color:var(--muted,#777);font-size:13px;line-height:1.7;margin:10px 0}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -3873,18 +3872,16 @@ function syncViewer(text){
  }).catch(function(e){return {ok:false,error:e.message};});
 }
 window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer};
-// ---- 同步面板 ----
-function buildPanel(){
- if(state.loaded&&state.initialText==null)state.initialText=lsGet(KEY);
- if(document.getElementById('wywSyncBtn'))return;
- var btn=document.createElement('button');btn.id='wywSyncBtn';btn.type='button';btn.textContent='GitHub 同步';
- var panel=document.createElement('div');panel.id='wywSyncPanel';panel.hidden=true;
- panel.innerHTML='<h3>GitHub 同步</h3>'
+// ---- 同步區段：放在偏好設定「資料管理」與「系統資訊」之間，不用懸浮窗 ----
+function syncSectionHTML(){
+ return '<div class="setting-head-v4"><div><h2>GitHub 同步</h2>'
+ +'<p class="muted">把資料保存到私人倉庫，並全部同步到 B 公開瀏覽網站。</p></div>'
+ +'<span class="setting-number-v4">08 / SYNC</span></div>'
  +'<div class="wyw-status" id="wywSyncStatus"></div>'
  +'<div id="wywChoice" hidden><p class="wyw-note">兩邊都有資料，請選擇要用哪一邊。還沒選擇之前，不會覆蓋任何一邊，也不會自動保存。</p>'
  +'<div class="wyw-row"><button type="button" class="primary" id="wywUseLocal">用這台裝置的資料覆蓋私人倉庫</button></div>'
  +'<div class="wyw-row"><button type="button" id="wywUsePrivate">用私人倉庫資料覆蓋這台裝置</button></div></div>'
- +'<label>GitHub 細粒度權杖<br><input type="password" id="wywTokenInput" autocomplete="off" placeholder="貼上權杖（只存在這台裝置）"></label>'
+ +'<label>GitHub 細粒度權杖<input type="password" id="wywTokenInput" autocomplete="off" placeholder="貼上權杖（只存在這台裝置）"></label>'
  +'<div class="wyw-row"><button type="button" class="primary" id="wywConnect">連接並載入</button>'
  +'<button type="button" id="wywSaveNow">立即保存</button>'
  +'<button type="button" id="wywClearToken">清除權杖</button></div>'
@@ -3895,8 +3892,8 @@ function buildPanel(){
  +'在 A 編輯保存後，會自動先寫入私人倉庫，再自動更新 B：藏書篇章、命運交織、角色織譜、百業織錄、世界織卷、零碎殘篇、名句收藏全部同步。'
  +'個人資料、主頁詩句、圖片圖庫、調色工坊依 B 的顯示規則，不會進公開資料。</p>'
  +'<p class="wyw-note">更新網站程式不會刪除資料，資料存在私人倉庫與這台裝置。</p>';
- document.body.appendChild(btn);document.body.appendChild(panel);
- btn.addEventListener('click',function(){panel.hidden=!panel.hidden;});
+}
+function wireSyncSection(){
  setStatus(state.loadError||state.lastStatus||(token?'已連接。':'尚未連接 GitHub：輸入權杖並按「連接並載入」後，才會載入私人資料並啟動自動保存。'));
  document.getElementById('wywConnect').addEventListener('click',function(){
   var v=document.getElementById('wywTokenInput').value.trim();
@@ -3925,7 +3922,36 @@ function buildPanel(){
   location.reload();
  });
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPanel);else buildPanel();
+function ensureSyncSection(){
+ if(state.loaded&&state.initialText==null)state.initialText=lsGet(KEY);
+ var nav=document.querySelector('.settings-index-v4');
+ var systemSec=document.getElementById('settings-system');
+ if(!nav||!systemSec)return;
+ if(document.getElementById('settings-github'))return;
+ // 目錄頁籤：插在「系統資訊」之前（即資料管理與系統資訊之間）
+ var systemTab=nav.querySelector('[data-settings-target="system"]');
+ if(systemTab&&!nav.querySelector('[data-settings-target="github"]')){
+  var tab=document.createElement('button');
+  tab.className='settings-index-link';tab.type='button';tab.setAttribute('data-settings-target','github');
+  tab.innerHTML='<span class="index-symbol">⇅</span><span><b>GitHub 同步</b><small>SYNC</small></span>';
+  nav.insertBefore(tab,systemTab);
+ }
+ // 內容區段：插在「系統資訊」卡片之前，樣式比照其他設定卡片
+ var sec=document.createElement('section');
+ sec.className='card setting-section-v4';sec.id='settings-github';
+ sec.innerHTML=syncSectionHTML();
+ systemSec.parentNode.insertBefore(sec,systemSec);
+ var num=systemSec.querySelector('.setting-number-v4');
+ if(num)num.textContent='09 / ABOUT';
+ wireSyncSection();
+}
+function startSyncSection(){
+ ensureSyncSection();
+ // 設定頁是動態產生的：每次畫面重繪後檢查，缺了就補上（補上後不再重複）
+ new MutationObserver(function(){ensureSyncSection();})
+  .observe(document.body,{childList:true,subtree:true});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startSyncSection);else startSyncSection();
 if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 })();
 </script>
