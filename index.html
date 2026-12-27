@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="407061ddb83e">
+<meta name="wyw-build" content="76a6a3216e95">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4563,12 +4563,109 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 })();
 </script>
 
+<script id="wyw-restore-route-on-refresh">
+(function(){
+'use strict';
+var capturedState=null,capturedHash='';
+try{capturedState=history.state?JSON.parse(JSON.stringify(history.state)):null;}catch(e){}
+try{capturedHash=location.hash||'';}catch(e){}
+var PAGE_VIEWS=['books','cpbooks','gallery','handbook','inspiration','observatory',
+ 'organizations','palette','quotes','roles','settings','stats','worlds'];
+function isViewer(){return !!window.__wywViewerSync;}
+function listPageFor(view){
+ return {book:'books',cp:'cpbooks',role:'roles',world:'worlds',business:'organizations',
+  characterprofile:'roles',encyclopediaEntry:'roles'}[view]||null;
+}
+function targetExists(st){
+ // 重新整理前那筆資料可能已被刪除/公開資料已更新：不存在就退回對應列表頁，
+ // 不要還原成空白頁。db 是主程式的全域資料，載入後才讀得到。
+ var list=null;
+ try{
+  if(typeof db==='undefined'||!db)return st;
+  var exists=true;
+  if(st.view==='book'||st.view==='cp')exists=(db.books||[]).some(function(x){return x.id===st.id;});
+  else if(st.view==='role')exists=(db.roles||[]).some(function(x){return x.id===st.id;});
+  else if(st.view==='world'||st.view==='business')exists=(db.worlds||[]).some(function(x){return x.id===st.id;});
+  else if(st.view==='characterprofile'||st.view==='encyclopediaEntry')
+   exists=(db.encyclopediaEntries||[]).some(function(x){return x.id===st.id;});
+  else if(st.view==='folder')exists=(db.folders||[]).some(function(x){return x.id===st.id;});
+  else if(st.view==='editor')exists=(db.articles||[]).some(function(x){return x.id===st.id;});
+  if(exists)return st;
+  list=listPageFor(st.view)||(PAGE_VIEWS.indexOf(st.page)>=0?st.page:'observatory');
+ }catch(e){return st;}
+ return {view:'page',page:list,wywIndex:st.wywIndex||0,scrollY:0};
+}
+function normalizedState(){
+ var st=capturedState;
+ if(!st||typeof st!=='object'||!st.page){
+  // 沒有 history.state 時（例如直接開 #books 連結）用 hash 判斷頁面；
+  // hash 為空或 #home 是首次開啟，維持迎賓頁
+  var h=capturedHash.replace(/^#/,'');
+  if(PAGE_VIEWS.indexOf(h)>=0)st={view:'page',page:h,wywIndex:0,scrollY:0};
+  else return null;
+ }
+ st=Object.assign({},st);
+ if(!st.view)st.view='page';
+ if(st.view==='page'&&(!st.page||st.page==='home'))return null;
+ if(isViewer()){
+  // B 不顯示圖片圖庫/調色工坊，回收桶也不進 B：這些頁面不還原
+  if(st.page==='gallery'||st.page==='palette'||st.page==='trash')return null;
+  st.editing=false;
+  if(st.view==='editor')st.readOnly=true;
+ }
+ // B 按「有新資料，點擊更新」重載前存的捲動位置比 history.state 新，優先用它
+ try{
+  var y=sessionStorage.getItem('wyw_viewer_scroll_restore_v1');
+  if(y!==null&&isFinite(parseInt(y,10)))st.scrollY=parseInt(y,10);
+ }catch(e){}
+ return targetExists(st);
+}
+var userMoved=false;
+['wheel','touchmove','keydown'].forEach(function(type){
+ window.addEventListener(type,function(){userMoved=true;},{passive:true,once:true});
+});
+function restore(){
+ var st=normalizedState();
+ if(!st||typeof window.restoreHistoryState!=='function')return false;
+ var before=null;
+ try{before=JSON.stringify(history.state||null);}catch(e){}
+ try{window.restoreHistoryState(st);}catch(e){return false;}
+ // hash 連結進來時主程式已把 history 改寫成 home：把還原的頁面寫回 history，
+ // 之後再重新整理才停得住。還原途中原程式自己跳頁（資料不存在退回列表）
+ // 會 push 新 state，這時不要覆蓋它。
+ try{
+  if(JSON.stringify(history.state||null)===before){
+   history.replaceState(st,'','#'+(st.view==='page'?st.page:st.view));
+  }
+ }catch(e){}
+ // 圖片/字體載入後版面高度可能變，稍後再對一次捲動；使用者已動手捲就不搶
+ var y=Math.max(0,Number(st.scrollY)||0);
+ if(y>0)setTimeout(function(){if(!userMoved)window.scrollTo(0,y);},300);
+ return true;
+}
+function saveScroll(){
+ // 重新整理前把目前捲動寫回 history.state（原程式只在捲動後 80ms 才寫，
+ // 捲完立刻重新整理會遺失最後位置）
+ try{
+  var st=history.state;
+  if(!st||typeof st!=='object')return;
+  history.replaceState(Object.assign({},st,{scrollY:window.scrollY||0}),'');
+ }catch(e){}
+}
+window.addEventListener('pagehide',saveScroll);
+window.addEventListener('beforeunload',saveScroll);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restore);
+else restore();
+window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
+ capturedState:function(){return capturedState;}};
+})();
+</script>
 <script id="wyw-service-worker">
 (function(){
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='407061ddb83e';
+var BUILD_STAMP='76a6a3216e95';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
