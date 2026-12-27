@@ -3714,7 +3714,11 @@ var origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRemo
 function lsGet(k){try{return origGet.call(localStorage,k)}catch(e){return null}}
 function lsSet(k,v){try{origSet.call(localStorage,k,v)}catch(e){}}
 var token=(lsGet(TOKEN_KEY)||'').trim();
-var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:''};
+var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:'',pendingChoice:null,uploadLocalOnStart:false,saveSuccessMsg:''};
+var COUNT_KEYS=['books','worlds','roles','encyclopediaEntries','articles','folders','inspirations','quotes','galleryItems','galleryCategories','links','relationships','customCharacters','trash'];
+function countContent(db){if(!db||typeof db!=='object')return 0;var n=0;COUNT_KEYS.forEach(function(k){if(Array.isArray(db[k]))n+=db[k].length});return n;}
+function parseDb(text){try{return JSON.parse(text||'null')}catch(e){return null}}
+function sameDb(a,b){try{return JSON.stringify(a)===JSON.stringify(b)}catch(e){return false}}
 function b64encodeUtf8(str){var bytes=new TextEncoder().encode(str),bin='';bytes.forEach(function(b){bin+=String.fromCharCode(b)});return btoa(bin)}
 function b64decodeUtf8(b64){var bin=atob(String(b64||'').replace(/\s/g,'')),bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes)}
 function apiUrl(repo,path){return API+'/repos/'+OWNER+'/'+repo+'/contents/'+path}
@@ -3732,8 +3736,32 @@ function syncGet(repo,path){
 if(token){
  try{
   var got=syncGet(DATA_REPO,'data.json');
-  if(got){JSON.parse(got.text);lsSet(KEY,got.text);state.dataSha=got.sha;state.loaded=true;state.suppressUntil=Date.now()+6000;state.initialText=null;state.lastStatus='已從私人倉庫載入完整資料。編輯保存後會自動同步到 B；單純開啟不會覆蓋 B。';}
-  else{state.loadError='私人倉庫裡找不到 data.json，尚未啟動自動保存，避免把空白資料寫上去。';}
+  var localText=lsGet(KEY),localDb=parseDb(localText),localCount=countContent(localDb);
+  if(got){
+   var privateDb=parseDb(got.text);
+   if(!privateDb)throw new Error('私人資料格式無法讀取');
+   var privateCount=countContent(privateDb);
+   state.dataSha=got.sha;
+   if(privateCount===0&&localCount>0){
+    // 私人倉庫是空的、這台裝置有資料：絕不覆蓋本機，改把本機資料保存上去
+    state.loaded=true;state.suppressUntil=Date.now()+6000;state.initialText=localText;
+    state.uploadLocalOnStart=true;
+    state.saveSuccessMsg='已把這台裝置的資料保存到私人倉庫並同步 B。';
+    state.lastStatus='私人倉庫目前是空的，這台裝置有資料（共 '+localCount+' 筆），不會覆蓋這台裝置。正在把這台裝置的資料保存到私人倉庫並同步 B…';
+   }else if(privateCount>0&&localCount>0&&!sameDb(privateDb,localDb)){
+    // 兩邊都有內容且不同：停下，不覆蓋任何一邊，等造物主選擇
+    state.pendingChoice={privateText:got.text,sha:got.sha,localCount:localCount,privateCount:privateCount};
+    state.loadError='這台裝置有資料（共 '+localCount+' 筆），私人倉庫也有資料（共 '+privateCount+' 筆），兩邊內容不同。已停下，沒有覆蓋任何一邊。請在下方選擇要用哪一邊的資料。';
+   }else{
+    lsSet(KEY,got.text);state.loaded=true;state.suppressUntil=Date.now()+6000;state.initialText=null;
+    state.lastStatus='已從私人倉庫載入完整資料。編輯保存後會自動同步到 B；單純開啟不會覆蓋 B。';
+   }
+  }else if(localCount>0){
+   state.loaded=true;state.dataSha=null;state.suppressUntil=Date.now()+6000;state.initialText=localText;
+   state.uploadLocalOnStart=true;
+   state.saveSuccessMsg='已把這台裝置的資料保存到私人倉庫並同步 B。';
+   state.lastStatus='私人倉庫裡還沒有資料檔，這台裝置有資料（共 '+localCount+' 筆），不會覆蓋這台裝置。正在把這台裝置的資料保存到私人倉庫並同步 B…';
+  }else{state.loadError='私人倉庫裡找不到 data.json，尚未啟動自動保存，避免把空白資料寫上去。';}
  }catch(e){state.loadError='載入私人資料失敗（'+e.message+'），已保留本機資料，未啟動自動保存。請確認權杖與網路後重新整理。';}
 }
 function setStatus(msg){state.lastStatus=msg;var el=document.getElementById('wywSyncStatus');if(el)el.textContent=msg;}
@@ -3770,7 +3798,7 @@ function saveNow(){
    return syncViewer(text).then(function(v){
     state.saving=false;
     var now=new Date().toLocaleTimeString('zh-TW');
-    if(v.ok)setStatus('私人資料已保存，B 公開瀏覽網站已同步（'+now+'）。');
+    if(v.ok){setStatus(state.saveSuccessMsg?state.saveSuccessMsg+'（'+now+'）':'私人資料已保存，B 公開瀏覽網站已同步（'+now+'）。');state.saveSuccessMsg='';}
     else setStatus('私人資料已保存，但 B 尚未更新（'+v.error+'）。可按「立即保存」重試同步 B。');
     if(state.pending){state.pending=false;scheduleSave();}
     return v.ok;
@@ -3853,6 +3881,9 @@ function buildPanel(){
  var panel=document.createElement('div');panel.id='wywSyncPanel';panel.hidden=true;
  panel.innerHTML='<h3>GitHub 同步</h3>'
  +'<div class="wyw-status" id="wywSyncStatus"></div>'
+ +'<div id="wywChoice" hidden><p class="wyw-note">兩邊都有資料，請選擇要用哪一邊。還沒選擇之前，不會覆蓋任何一邊，也不會自動保存。</p>'
+ +'<div class="wyw-row"><button type="button" class="primary" id="wywUseLocal">用這台裝置的資料覆蓋私人倉庫</button></div>'
+ +'<div class="wyw-row"><button type="button" id="wywUsePrivate">用私人倉庫資料覆蓋這台裝置</button></div></div>'
  +'<label>GitHub 細粒度權杖<br><input type="password" id="wywTokenInput" autocomplete="off" placeholder="貼上權杖（只存在這台裝置）"></label>'
  +'<div class="wyw-row"><button type="button" class="primary" id="wywConnect">連接並載入</button>'
  +'<button type="button" id="wywSaveNow">立即保存</button>'
@@ -3862,7 +3893,8 @@ function buildPanel(){
  +'Permissions 的 Contents 選 Read and write。權杖只存在這台裝置的瀏覽器，不會寫進網站程式或資料。</p>'
  +'<h3>全部同步到 B</h3><p class="wyw-note">內容會全部同步到 B 公開瀏覽網站，不用選擇分類，也不用手動發布。'
  +'在 A 編輯保存後，會自動先寫入私人倉庫，再自動更新 B：藏書篇章、命運交織、角色織譜、百業織錄、世界織卷、零碎殘篇、名句收藏全部同步。'
- +'個人資料、主頁詩句、圖片圖庫、調色工坊依 B 的顯示規則，不會進公開資料。</p>';
+ +'個人資料、主頁詩句、圖片圖庫、調色工坊依 B 的顯示規則，不會進公開資料。</p>'
+ +'<p class="wyw-note">更新網站程式不會刪除資料，資料存在私人倉庫與這台裝置。</p>';
  document.body.appendChild(btn);document.body.appendChild(panel);
  btn.addEventListener('click',function(){panel.hidden=!panel.hidden;});
  setStatus(state.loadError||state.lastStatus||(token?'已連接。':'尚未連接 GitHub：輸入權杖並按「連接並載入」後，才會載入私人資料並啟動自動保存。'));
@@ -3876,8 +3908,25 @@ function buildPanel(){
   token='';state.loaded=false;setStatus('權杖已從這台裝置清除，自動保存已停止。本機資料仍保留。');
  });
  document.getElementById('wywSaveNow').addEventListener('click',function(){saveNow();});
+ if(state.pendingChoice)document.getElementById('wywChoice').hidden=false;
+ document.getElementById('wywUseLocal').addEventListener('click',function(){
+  if(!state.pendingChoice)return;
+  state.dataSha=state.pendingChoice.sha;state.pendingChoice=null;state.loadError='';
+  document.getElementById('wywChoice').hidden=true;
+  state.loaded=true;state.suppressUntil=0;state.initialText=null;
+  state.saveSuccessMsg='已把這台裝置的資料保存到私人倉庫並同步 B。';
+  setStatus('已選擇用這台裝置的資料，正在保存到私人倉庫並同步 B…');
+  saveNow();
+ });
+ document.getElementById('wywUsePrivate').addEventListener('click',function(){
+  if(!state.pendingChoice)return;
+  lsSet(KEY,state.pendingChoice.privateText);
+  setStatus('已選擇用私人倉庫資料，重新載入中…');
+  location.reload();
+ });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPanel);else buildPanel();
+if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 })();
 </script>
 
