@@ -3718,7 +3718,10 @@ html.welcome-mode .content {
 (function(){
 'use strict';
 var OWNER='yukineko10522-hash',DATA_REPO='weave-world-data',VIEWER_REPO='weave-world';
-var KEY='wyw_reimagined_v1',TOKEN_KEY='wyw_github_token_v1';
+// A、B 在同一個 github.io 網域，localStorage 是共用的：A 必須用自己的鑰匙，
+// 不能跟 B 共用原程式的 wyw_reimagined_v1，否則開 B 會把 A 本機資料蓋成公開版
+//（名稱變「訪客」、頭像清空），再開 A 還可能把公開版存回私人倉庫。
+var APP_KEY='wyw_reimagined_v1',KEY='wyw_editor_v1',TOKEN_KEY='wyw_github_token_v1';
 var BASELINE_KEY='wyw_github_sync_baseline_v1',RETURN_KEY='wyw_return_settings_github_v1';
 var params=new URLSearchParams(location.search);
 var API='https://api.github.com';
@@ -3758,6 +3761,30 @@ function mainContent(db){
  return out;
 }
 function mainEqual(a,b){try{return JSON.stringify(canonical(mainContent(a)))===JSON.stringify(canonical(mainContent(b)))}catch(e){return false}}
+// B 公開資料的形狀：沒有圖片圖庫/回收桶，主頁詩句等私人設定也不在裡面。
+// 這種資料絕不能當 A 的完整資料保存回私人倉庫。
+function looksLikePublicDb(db){
+ if(!db||typeof db!=='object')return false;
+ var s=db.settings||{};
+ return !('galleryItems' in db)&&!('trash' in db)&&!('homeQuotes' in s);
+}
+function profileOf(db){
+ var s=(db&&db.settings)||{};
+ return {displayName:String(s.displayName||'').trim(),profileImageUrl:String(s.profileImageUrl||'').trim()};
+}
+function isDefaultProfile(p){
+ return !p.profileImageUrl&&(!p.displayName||p.displayName==='創作者'||p.displayName==='訪客');
+}
+// 本機已設定名字/頭像、私人倉庫還是預設值時，載入私人資料不能把個人資料蓋掉：
+// 把本機個人資料併進私人資料，之後再保存回私人倉庫（不進 B 公開資料）。
+function mergeLocalProfile(privateDb,localDb){
+ var lp=profileOf(localDb),pp=profileOf(privateDb);
+ if(isDefaultProfile(lp)||!isDefaultProfile(pp))return false;
+ privateDb.settings=privateDb.settings||{};
+ privateDb.settings.displayName=lp.displayName;
+ privateDb.settings.profileImageUrl=lp.profileImageUrl;
+ return true;
+}
 function readBaseline(){try{var b=JSON.parse(lsGet(BASELINE_KEY)||'null');return b&&b.sha&&b.hash?b:null}catch(e){return null}}
 function writeBaseline(sha,dbOrText){
  if(!sha)return;
@@ -3783,11 +3810,18 @@ function syncGet(repo,path){
  var j=JSON.parse(xhr.responseText);
  return {sha:j.sha,text:b64decodeUtf8(j.content)};
 }
+// 舊版 A 資料搬移：A 專用鑰匙還沒有資料時，把舊共用鑰匙裡的完整資料搬過來；
+// 若舊鑰匙裡是 B 寫入的公開版（訪客/無頭像），不搬，改由私人倉庫載入完整資料。
+if(lsGet(KEY)==null){
+ var legacyDb=parseDb(lsGet(APP_KEY));
+ if(legacyDb&&!looksLikePublicDb(legacyDb))lsSet(KEY,lsGet(APP_KEY));
+}
 // 開啟 A：有權杖先載入私人完整資料，成功才讓 App 初始化；失敗不覆蓋本機資料
 if(token){
  try{
   var got=syncGet(DATA_REPO,'data.json');
   var localText=lsGet(KEY),localDb=parseDb(localText),localCount=countContent(localDb);
+  if(looksLikePublicDb(localDb)){localText=null;localDb=null;localCount=0;}
   if(got){
    var privateDb=parseDb(got.text);
    if(!privateDb)throw new Error('私人資料格式無法讀取');
@@ -3801,6 +3835,16 @@ if(token){
     state.lastStatus=status;
    }
    function loadPrivate(status){
+    if(mergeLocalProfile(privateDb,localDb)){
+     // 私人倉庫個人資料還是預設、本機已設定好：保留本機名字/頭像，載入後保存回私人倉庫
+     var mergedText=JSON.stringify(privateDb);
+     lsSet(KEY,mergedText);
+     state.loaded=true;state.suppressUntil=Date.now()+6000;state.initialText=mergedText;
+     state.uploadLocalOnStart=true;
+     state.saveSuccessMsg='已保留這台裝置設定的名字與頭像，並保存到私人倉庫同步 B。';
+     state.lastStatus='已從私人倉庫載入完整資料，並保留這台裝置設定的名字與頭像，正在保存到私人倉庫…';
+     return;
+    }
     lsSet(KEY,got.text);writeBaseline(got.sha,privateDb);
     state.loaded=true;state.suppressUntil=Date.now()+6000;state.initialText=null;
     state.lastStatus=status;
@@ -3875,6 +3919,14 @@ function saveNow(){
  if(state.conflict){setStatus('私人倉庫資料已被其他裝置更新，保存已停下。請重新整理頁面載入最新資料後再編輯。');return Promise.resolve(false);}
  if(state.saving){state.pending=true;return Promise.resolve(false);}
  var text=lsGet(KEY);if(!text)return Promise.resolve(false);
+ if(looksLikePublicDb(parseDb(text))){
+  // 本機被 B 公開版蓋過的形狀：絕不存回私人倉庫，改重新載入私人完整資料
+  setStatus('偵測到本機是 B 公開版資料，已停下不存回私人倉庫，正在重新載入私人完整資料…');
+  return fetchRemote().then(function(got){
+   if(got&&got.text){writeBaseline(got.sha,got.text);lsSet(KEY,got.text);location.reload();}
+   return false;
+  }).catch(function(){return false;});
+ }
  state.saving=true;state.saveFailed=false;updateSyncButtons();setStatus('正在保存到私人倉庫…');
  return putFile(DATA_REPO,'data.json',text,state.dataSha,'WEAVE WORLD 私人資料自動保存').then(function(res){
   if(res.status>=200&&res.status<300){
@@ -3896,8 +3948,20 @@ function saveNow(){
   setStatus('私人資料保存失敗（GitHub 回覆 '+res.status+'），B 未更新；本機修改仍保留，可按「點擊同步」重試。');return false;
  }).catch(function(e){state.saving=false;state.saveFailed=true;if(navigator.onLine===false)state.offline=true;setStatus('私人資料保存失敗（'+e.message+'），B 未更新；本機修改仍保留，可按「點擊同步」重試。');updateSyncButtons();return false;});
 }
-// 攔截 App 的 persist 寫入，觸發自動保存
-Storage.prototype.setItem=function(k,v){origSet.call(this,k,v);if(this===localStorage&&k===KEY&&!state.applyingRemote)scheduleSave();};
+// 攔截 App 的資料讀寫：原程式的共用鑰匙改到 A 專用鑰匙，避免跟 B 互相覆蓋；
+// persist 寫入同時觸發自動保存（名字/頭像在 settings 裡，一併進私人完整資料）
+Storage.prototype.getItem=function(k){
+ if(this===localStorage&&k===APP_KEY)return origGet.call(this,KEY);
+ return origGet.call(this,k);
+};
+Storage.prototype.setItem=function(k,v){
+ if(this===localStorage&&k===APP_KEY){origSet.call(this,KEY,v);if(!state.applyingRemote)scheduleSave();return;}
+ origSet.call(this,k,v);
+};
+Storage.prototype.removeItem=function(k){
+ if(this===localStorage&&k===APP_KEY){origRemove.call(this,KEY);return;}
+ origRemove.call(this,k);
+};
 // ---- 公開資料：七分類全部同步；個人資料/主頁詩句/圖庫/調色工坊依 B 隱藏規則不進公開檔 ----
 var PUBLIC_SETTINGS_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter'];
 function buildPublicData(db){
@@ -3959,7 +4023,7 @@ function syncViewer(text){
   return {ok:false,error:'GitHub 回覆 '+res.status};
  }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons};
+window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile};
 
 // ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
 var hashCacheText=null,hashCacheVal=null;
@@ -4070,6 +4134,7 @@ function manualSync(){
  return fetchRemote().then(function(got){
   state.offline=false;
   var localText=lsGet(KEY),localDb=parseDb(localText),localCount=countContent(localDb);
+  if(looksLikePublicDb(localDb)){localText=null;localDb=null;localCount=0;}
   var baseline=readBaseline();
   function finishSave(sha){
    state.dataSha=sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';state.loaded=true;
@@ -4083,8 +4148,11 @@ function manualSync(){
   var privateDb=parseDb(got.text);
   if(!privateDb)throw new Error('私人資料格式無法讀取');
   var privateCount=countContent(privateDb);
-  var remoteChanged=baseline?got.sha!==baseline.sha:(mainEqual(localDb,privateDb)?false:got.sha!==state.dataSha);
-  var dirty=baseline?localHash()!==baseline.hash:!(localCount===privateCount&&mainEqual(localDb,privateDb));
+  var lp=profileOf(localDb),pp=profileOf(privateDb);
+  var profileLocalNewer=!isDefaultProfile(lp)&&isDefaultProfile(pp);
+  var profileRemoteNewer=isDefaultProfile(lp)&&!isDefaultProfile(pp);
+  var remoteChanged=baseline?got.sha!==baseline.sha:((mainEqual(localDb,privateDb)&&!profileRemoteNewer)?false:got.sha!==state.dataSha);
+  var dirty=baseline?localHash()!==baseline.hash:(!(localCount===privateCount&&mainEqual(localDb,privateDb))||profileLocalNewer);
   if(privateCount===0&&localCount>0)return finishSave(got.sha);
   if(!remoteChanged&&!dirty){
    state.dataSha=got.sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';state.loaded=true;
@@ -4094,7 +4162,13 @@ function manualSync(){
   }
   if(!remoteChanged&&dirty)return finishSave(got.sha);
   if(remoteChanged&&!dirty){
-   // 私人較新：載入私人資料後重新整理讓 App 用最新資料初始化
+   // 私人較新：載入私人資料後重新整理讓 App 用最新資料初始化；
+   // 私人個人資料還是預設、本機已設定好時，保留本機名字/頭像並保存回去
+   if(mergeLocalProfile(privateDb,localDb)){
+    state.applyingRemote=true;lsSet(KEY,JSON.stringify(privateDb));state.applyingRemote=false;
+    state.saveSuccessMsg='已保留這台裝置設定的名字與頭像，並保存到私人倉庫同步 B。';
+    return finishSave(got.sha).then(function(){location.reload();return true;});
+   }
    writeBaseline(got.sha,privateDb);
    state.applyingRemote=true;lsSet(KEY,got.text);state.applyingRemote=false;
    state.dataSha=got.sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';
@@ -4177,8 +4251,19 @@ function wireSyncSection(){
  });
  document.getElementById('wywUsePrivate').addEventListener('click',function(){
   if(!state.pendingChoice)return;
-  writeBaseline(state.pendingChoice.sha,state.pendingChoice.privateDb||state.pendingChoice.privateText);
-  lsSet(KEY,state.pendingChoice.privateText);
+  var choice=state.pendingChoice;
+  var privateDb=choice.privateDb||parseDb(choice.privateText);
+  // 私人個人資料還是預設、本機已設定好：選私人資料也不把名字/頭像蓋掉
+  if(privateDb&&mergeLocalProfile(privateDb,parseDb(lsGet(KEY)))){
+   state.dataSha=choice.sha;state.pendingChoice=null;state.loadError='';state.loaded=true;
+   lsSet(KEY,JSON.stringify(privateDb));
+   markReturnToSync();
+   setStatus('已選擇用私人倉庫資料，並保留這台裝置設定的名字與頭像，正在保存…');
+   saveNow().then(function(){location.reload();});
+   return;
+  }
+  writeBaseline(choice.sha,choice.privateDb||choice.privateText);
+  lsSet(KEY,choice.privateText);
   markReturnToSync();
   setStatus('已選擇用私人倉庫資料，重新載入中…');
   location.reload();
