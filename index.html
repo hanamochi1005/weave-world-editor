@@ -3930,6 +3930,29 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 })();
 </script>
 
+<script id="wyw-json-import-no-create">
+(function(){
+'use strict';
+var hiddenByUs=false;
+function check(){
+ var title=document.querySelector('#modalTitle');
+ var save=document.querySelector('#modalSave');
+ if(!title||!save)return;
+ if(title.textContent.trim()==='JSON 匯入'){
+  save.style.display='none';hiddenByUs=true;
+ }else if(hiddenByUs){
+  save.style.display='';hiddenByUs=false;
+ }
+}
+function start(){
+ check();
+ var title=document.querySelector('#modalTitle');
+ if(title)new MutationObserver(check).observe(title,{childList:true,characterData:true,subtree:true});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+
 <script>
 const KEY='wyw_reimagined_v1';
 const seed={books:[],worlds:[],roles:[],articles:[],folders:[],links:[],inspirations:[],quotes:[],trash:[],wordHistory:{},settings:{
