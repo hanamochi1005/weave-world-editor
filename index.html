@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b2de839a5682">
+<meta name="wyw-build" content="81c7ed3d4ba5">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3724,7 +3724,10 @@ html.welcome-mode .content {
 .wyw-upload-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:6px 14px;border-radius:999px;border:1px solid var(--accent,#8a6d4b);background:var(--accent,#8a6d4b);color:#fff;font-size:12.5px;line-height:1.4;white-space:nowrap;cursor:pointer}
 .wyw-upload-btn:disabled{cursor:default;opacity:.65}
 #wywSyncGroupMenu{width:100%;margin:0 0 8px}
-#wywSyncGroupMenu .wyw-sync-pill{flex:1;justify-content:center;padding:11px;border-radius:9px;font-size:13px}
+/* 手機版已同步膠囊高度比照下方「偏好設定」按鈕（.profile-action padding:11px、
+   font-size:13px；#openProfileSettings min-height:36px）：膠囊定高 36px、
+   上下 padding 歸零靠 flex 置中，總高與偏好設定一致，不再比它高 */
+#wywSyncGroupMenu .wyw-sync-pill{flex:1;justify-content:center;box-sizing:border-box;height:36px;min-height:36px;padding:0 11px;border-radius:9px;font-size:13px;line-height:1.4}
 #wywUploadMobileBtn{display:none}
 @media(max-width:820px){#wywSyncGroupDesktop{display:none!important}#wywUploadMobileBtn{display:inline-flex;padding:6px 11px;font-size:12px}}
 @media(min-width:821px){#wywSyncGroupMenu{display:none!important}}
@@ -4449,7 +4452,7 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='b2de839a5682';
+var BUILD_STAMP='81c7ed3d4ba5';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
