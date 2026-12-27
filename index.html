@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="81c7ed3d4ba5">
+<meta name="wyw-build" content="e752d4cb7b15">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3759,16 +3759,85 @@ var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conf
 var COUNT_KEYS=['books','worlds','roles','encyclopediaEntries','articles','folders','inspirations','quotes','galleryItems','galleryCategories','links','relationships','customCharacters','trash'];
 function countContent(db){if(!db||typeof db!=='object')return 0;var n=0;COUNT_KEYS.forEach(function(k){if(Array.isArray(db[k]))n+=db[k].length});return n;}
 function parseDb(text){try{return JSON.parse(text||'null')}catch(e){return null}}
+// 文章閱讀（介面文字大小/文章文字大小/文章行距）依裝置寬度自動分手機版/電腦版兩組，
+// 各自記住、互不覆蓋（造物主 2026-12-28 選定）。分界比照同步膠囊的 820px；
+// 開啟頁面時判定一次，換裝置/換寬度重新整理即套用該組。兩組存在
+// settings.readingByDevice 隨私人資料同步；settings 上三個單值是目前裝置套用中的一組，
+// 原程式（設定頁滑桿、頭像菜單快速控制）讀寫單值即可，不改原程式。
+var READING_KEYS=['interfaceFontSize','fontSize','lineHeight'];
+var READING_DEVICE=((typeof innerWidth==='number'?innerWidth:1024)<=820?'mobile':'desktop');
+var READING_OTHER=(READING_DEVICE==='mobile'?'desktop':'mobile');
+function readingNum(v,fallback){var n=Number(v);return isFinite(n)&&n>0?n:fallback;}
+function readingGroup(src,top){
+ src=src||{};top=top||{};
+ return {interfaceFontSize:readingNum(src.interfaceFontSize,readingNum(top.interfaceFontSize,16)),
+  fontSize:readingNum(src.fontSize,readingNum(top.fontSize,16)),
+  lineHeight:readingNum(src.lineHeight,readingNum(top.lineHeight,1.5))};
+}
+function normalizedReadingGroups(settings){
+ settings=settings||{};
+ var top={interfaceFontSize:settings.interfaceFontSize,fontSize:settings.fontSize,lineHeight:settings.lineHeight};
+ var by=settings.readingByDevice||{};
+ // 舊版只有一組單值：遷移為手機/電腦兩組相同初始值，之後各自調整互不影響
+ return {mobile:readingGroup(by.mobile,top),desktop:readingGroup(by.desktop,top)};
+}
+function applyReadingForDevice(db){
+ if(!db||typeof db!=='object')return db;
+ db.settings=db.settings||{};
+ var groups=normalizedReadingGroups(db.settings);
+ db.settings.readingByDevice=groups;
+ READING_KEYS.forEach(function(k){db.settings[k]=groups[READING_DEVICE][k];});
+ return db;
+}
+function captureReadingOnWrite(db){
+ if(!db||typeof db!=='object')return db;
+ db.settings=db.settings||{};
+ var groups=normalizedReadingGroups(db.settings);
+ // 目前裝置這一組以原程式剛寫入的單值為準；另一組原樣保留，不被這台裝置蓋掉
+ groups[READING_DEVICE]=readingGroup(
+  {interfaceFontSize:db.settings.interfaceFontSize,fontSize:db.settings.fontSize,lineHeight:db.settings.lineHeight},
+  groups[READING_DEVICE]);
+ db.settings.readingByDevice=groups;
+ READING_KEYS.forEach(function(k){db.settings[k]=groups[READING_DEVICE][k];});
+ return db;
+}
+// 同步合併：本機留目前裝置組，另一組取私人倉庫最新值（手機設定不蓋電腦、反之亦然）
+function mergeOtherReadingGroup(localDb,privateDb){
+ if(!localDb||!privateDb)return localDb;
+ captureReadingOnWrite(localDb);
+ localDb.settings.readingByDevice[READING_OTHER]=
+  normalizedReadingGroups(privateDb.settings||{})[READING_OTHER];
+ return localDb;
+}
+// 選私人資料時：私人留另一組，目前裝置組取本機最新調整，之後保存回去
+function mergeCurrentReadingGroup(privateDb,localDb){
+ if(!privateDb||!localDb)return false;
+ var before=JSON.stringify(normalizedReadingGroups(privateDb.settings||{}));
+ privateDb.settings=privateDb.settings||{};
+ var groups=normalizedReadingGroups(privateDb.settings);
+ groups[READING_DEVICE]=normalizedReadingGroups(localDb.settings||{})[READING_DEVICE];
+ // 本機單值若比本機組更新（剛調完還沒寫入組），以單值為準
+ var localTop=readingGroup(
+  {interfaceFontSize:(localDb.settings||{}).interfaceFontSize,fontSize:(localDb.settings||{}).fontSize,lineHeight:(localDb.settings||{}).lineHeight},
+  groups[READING_DEVICE]);
+ groups[READING_DEVICE]=localTop;
+ privateDb.settings.readingByDevice=groups;
+ READING_KEYS.forEach(function(k){privateDb.settings[k]=groups[READING_DEVICE][k];});
+ return JSON.stringify(groups)!==before;
+}
 function sameDb(a,b){try{return JSON.stringify(a)===JSON.stringify(b)}catch(e){return false}}
 // 正規化比對：忽略易變欄位（迎賓詩句輪替、最後更新時間、舊版遷移旗標），避免同筆數誤判衝突
 var VOLATILE_KEYS={lastHomeQuote:1,updated:1,updatedAt:1};
-function canonical(v){
- if(Array.isArray(v))return v.map(canonical);
+function canonical(v,parentKey){
+ if(Array.isArray(v))return v.map(function(x){return canonical(x);});
  if(v&&typeof v==='object'){
   var out={};
   Object.keys(v).sort().forEach(function(k){
    if(VOLATILE_KEYS[k]||/Moved\d+$/.test(k)||/Removed\d+$/.test(k))return;
-   out[k]=canonical(v[k]);
+   // settings 上三個閱讀單值只是目前裝置套用中的一組，兩組本體在 readingByDevice；
+   // 比對時略過單值，避免換裝置開啟就因套用不同組被誤判本機已修改
+   if(parentKey==='settings'&&READING_KEYS.indexOf(k)>=0)return;
+   out[k]=canonical(v[k],k);
   });
   return out;
  }
@@ -3892,7 +3961,9 @@ if(token){
     }else if(privateChanged&&!localChanged){
      loadPrivate('私人倉庫有其他裝置更新的資料，已載入最新完整資料。編輯保存後會自動同步到 B。');
     }else if(localCount===privateCount&&mainEqual(localDb,privateDb)){
-     // 兩邊都變了但主要內容相同（多半是設定/正規化差異）：視為同一份，不跳選擇
+     // 兩邊都變了但主要內容相同（多半是設定/正規化差異）：視為同一份，不跳選擇；
+     // 文章閱讀另一組取私人倉庫最新值，手機/電腦設定不互蓋
+     mergeOtherReadingGroup(localDb,privateDb);localText=JSON.stringify(localDb);lsSet(KEY,localText);
      keepLocalAndUpload('這台裝置與私人倉庫主要內容相同（共 '+localCount+' 筆），視為同一份資料，正在保存到私人倉庫並同步 B…');
     }else{
      // 兩邊都比上次同步基準變了：才停下等造物主選擇
@@ -3900,7 +3971,9 @@ if(token){
      state.loadError='這台裝置有資料（共 '+localCount+' 筆），私人倉庫也有資料（共 '+privateCount+' 筆），兩邊都比上次同步時更新過。已停下，沒有覆蓋任何一邊。請在下方選擇要用哪一邊的資料。';
     }
    }else if(privateCount>0&&localCount>0&&localCount===privateCount&&mainEqual(localDb,privateDb)){
-    // 首次無基準、筆數相同且主要內容相同（忽略 settings 等易變欄位）：同一份，自動同步並建立基準
+    // 首次無基準、筆數相同且主要內容相同（忽略 settings 等易變欄位）：同一份，自動同步並建立基準；
+    // 文章閱讀另一組取私人倉庫最新值，手機/電腦設定不互蓋
+    mergeOtherReadingGroup(localDb,privateDb);localText=JSON.stringify(localDb);lsSet(KEY,localText);
     keepLocalAndUpload('這台裝置與私人倉庫主要內容相同（共 '+localCount+' 筆），視為同一份資料，正在保存到私人倉庫並同步 B…');
    }else if(privateCount>0&&localCount>0&&!sameDb(privateDb,localDb)){
     state.pendingChoice={privateText:got.text,privateDb:privateDb,sha:got.sha,localCount:localCount,privateCount:privateCount};
@@ -3975,12 +4048,26 @@ function saveNow(){
 }
 // 攔截 App 的資料讀寫：原程式的共用鑰匙改到 A 專用鑰匙，避免跟 B 互相覆蓋；
 // persist 寫入同時觸發自動保存（名字/頭像在 settings 裡，一併進私人完整資料）
+var readingGetCacheText=null,readingGetCacheVal=null;
 Storage.prototype.getItem=function(k){
- if(this===localStorage&&k===APP_KEY)return origGet.call(this,KEY);
+ if(this===localStorage&&k===APP_KEY){
+  var raw=origGet.call(this,KEY);
+  if(raw===readingGetCacheText)return readingGetCacheVal;
+  var db=parseDb(raw);
+  // 載入時套用目前裝置（手機/電腦）的文章閱讀組；設定頁與頭像菜單都讀這組
+  var out=db?JSON.stringify(applyReadingForDevice(db)):raw;
+  readingGetCacheText=raw;readingGetCacheVal=out;
+  return out;
+ }
  return origGet.call(this,k);
 };
 Storage.prototype.setItem=function(k,v){
- if(this===localStorage&&k===APP_KEY){origSet.call(this,KEY,v);if(!state.applyingRemote)scheduleSave();return;}
+ if(this===localStorage&&k===APP_KEY){
+  var db=parseDb(v);
+  // 寫入時把單值收進目前裝置組，另一組保留原樣，兩組一起存私人資料
+  origSet.call(this,KEY,db?JSON.stringify(captureReadingOnWrite(db)):v);
+  if(!state.applyingRemote)scheduleSave();return;
+ }
  origSet.call(this,k,v);
 };
 Storage.prototype.removeItem=function(k){
@@ -3988,7 +4075,7 @@ Storage.prototype.removeItem=function(k){
  origRemove.call(this,k);
 };
 // ---- 公開資料：七分類全部同步；個人資料/主頁詩句/圖庫/調色工坊依 B 隱藏規則不進公開檔 ----
-var PUBLIC_SETTINGS_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter'];
+var PUBLIC_SETTINGS_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','readingByDevice','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter'];
 function buildPublicData(db){
  db=db||{};
  var books=Array.isArray(db.books)?db.books:[],worlds=Array.isArray(db.worlds)?db.worlds:[];
@@ -4018,6 +4105,8 @@ function buildPublicData(db){
  var articles=(Array.isArray(db.articles)?db.articles:[]).filter(function(a){return ownerOk(a)||(a.folderId&&folderIds[a.folderId])});
  var settings={},src=db.settings||{};
  PUBLIC_SETTINGS_KEYS.forEach(function(k){if(src[k]!==undefined)settings[k]=src[k]});
+ // 文章閱讀手機/電腦兩組都進公開資料，B 依瀏覽裝置寬度套用對應組
+ settings.readingByDevice=normalizedReadingGroups(src);
  if(Array.isArray(src.archiveCategories))settings.archiveCategories=src.archiveCategories;
  if(Array.isArray(src.quoteLanguageCategories))settings.quoteLanguageCategories=src.quoteLanguageCategories;
  var out={
@@ -4048,7 +4137,8 @@ function syncViewer(text){
   return {ok:false,error:'GitHub 回覆 '+res.status};
  }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile};
+window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile,
+ readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,captureReadingOnWrite:captureReadingOnWrite,mergeOtherReadingGroup:mergeOtherReadingGroup,mergeCurrentReadingGroup:mergeCurrentReadingGroup,normalizedReadingGroups:normalizedReadingGroups};
 
 // ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
 var hashCacheText=null,hashCacheVal=null;
@@ -4183,6 +4273,10 @@ function uploadData(){
    goSettingsSync();
    return false;
   }
+  if(remoteChanged&&sameMain){
+   // 私人倉庫被其他裝置更新但主要內容相同：文章閱讀另一組取私人最新值，不互蓋
+   mergeOtherReadingGroup(localDb,privateDb);lsSet(KEY,JSON.stringify(localDb));
+  }
   return finishUpload(got.sha);
  }).catch(function(e){
   state.uploading=false;state.saveFailed=true;
@@ -4291,7 +4385,11 @@ function manualSync(){
    location.reload();
    return true;
   }
-  if(localCount===privateCount&&mainEqual(localDb,privateDb))return finishSave(got.sha);
+  if(localCount===privateCount&&mainEqual(localDb,privateDb)){
+   // 主要內容相同：文章閱讀另一組取私人倉庫最新值，手機/電腦設定不互蓋
+   mergeOtherReadingGroup(localDb,privateDb);lsSet(KEY,JSON.stringify(localDb));
+   return finishSave(got.sha);
+  }
   // 兩邊都改：不直接覆蓋，跳偏好設定 GitHub 同步區讓造物主選擇
   state.pendingChoice={privateText:got.text,privateDb:privateDb,sha:got.sha,localCount:localCount,privateCount:privateCount};
   state.loadError='這台裝置有資料（共 '+localCount+' 筆），私人倉庫也有資料（共 '+privateCount+' 筆），兩邊都比上次同步時更新過。已停下，沒有覆蓋任何一邊。請在下方選擇要用哪一邊的資料。';
@@ -4356,6 +4454,12 @@ function wireSyncSection(){
  if(state.pendingChoice)document.getElementById('wywChoice').hidden=false;
  document.getElementById('wywUseLocal').addEventListener('click',function(){
   if(!state.pendingChoice)return;
+  // 選本機資料也保留私人倉庫的文章閱讀另一組（手機/電腦設定不互蓋）
+  var localDb=parseDb(lsGet(KEY));
+  if(localDb&&state.pendingChoice.privateDb){
+   mergeOtherReadingGroup(localDb,state.pendingChoice.privateDb);
+   lsSet(KEY,JSON.stringify(localDb));
+  }
   state.dataSha=state.pendingChoice.sha;state.pendingChoice=null;state.loadError='';
   document.getElementById('wywChoice').hidden=true;
   state.loaded=true;state.suppressUntil=0;state.initialText=null;
@@ -4368,12 +4472,16 @@ function wireSyncSection(){
   if(!state.pendingChoice)return;
   var choice=state.pendingChoice;
   var privateDb=choice.privateDb||parseDb(choice.privateText);
-  // 私人個人資料還是預設、本機已設定好：選私人資料也不把名字/頭像蓋掉
-  if(privateDb&&mergeLocalProfile(privateDb,parseDb(lsGet(KEY)))){
+  // 私人個人資料還是預設、本機已設定好：選私人資料也不把名字/頭像蓋掉；
+  // 文章閱讀目前裝置組取本機最新調整、另一組留私人值，兩邊不互蓋
+  var localDb2=parseDb(lsGet(KEY));
+  var profileMerged=privateDb&&mergeLocalProfile(privateDb,localDb2);
+  var readingMerged=privateDb&&mergeCurrentReadingGroup(privateDb,localDb2);
+  if(privateDb&&(profileMerged||readingMerged)){
    state.dataSha=choice.sha;state.pendingChoice=null;state.loadError='';state.loaded=true;
    lsSet(KEY,JSON.stringify(privateDb));
    markReturnToSync();
-   setStatus('已選擇用私人倉庫資料，並保留這台裝置設定的名字與頭像，正在保存…');
+   setStatus('已選擇用私人倉庫資料，並保留這台裝置的設定，正在保存…');
    saveNow().then(function(){location.reload();});
    return;
   }
@@ -4452,7 +4560,7 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='81c7ed3d4ba5';
+var BUILD_STAMP='e752d4cb7b15';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
