@@ -3700,8 +3700,6 @@ html.welcome-mode .content {
 #wywSyncPanel button{padding:7px 12px;border-radius:8px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;cursor:pointer}
 #wywSyncPanel button.primary{background:var(--accent,#8a6d4b);color:#fff;border-color:transparent}
 #wywSyncPanel .wyw-status{white-space:pre-line;background:rgba(127,127,127,.12);border-radius:8px;padding:8px 10px;margin:8px 0}
-#wywSyncPanel .wyw-cats{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:6px 0}
-#wywSyncPanel label.wyw-cat{display:flex;align-items:center;gap:6px;cursor:pointer}
 #wywSyncPanel .wyw-note{color:var(--muted,#777);font-size:12.5px}
 </style>
 <script id="wyw-github-sync">
@@ -3716,17 +3714,7 @@ var origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRemo
 function lsGet(k){try{return origGet.call(localStorage,k)}catch(e){return null}}
 function lsSet(k,v){try{origSet.call(localStorage,k,v)}catch(e){}}
 var token=(lsGet(TOKEN_KEY)||'').trim();
-var state={loaded:false,loadError:'',dataSha:null,configSha:null,saving:false,pending:null,conflict:false,lastStatus:''};
-var CATEGORIES=[
- {id:'books',label:'藏書篇章（書籍與文章）'},
- {id:'cp',label:'命運交織（CP 與文章）'},
- {id:'roles',label:'角色織譜（角色與文章）'},
- {id:'organizations',label:'百業織錄（百業與文章）'},
- {id:'worlds',label:'世界織卷（世界與文章）'},
- {id:'inspirations',label:'零碎殘篇'},
- {id:'quotes',label:'名句收藏'}
-];
-var publicCats={};CATEGORIES.forEach(function(c){publicCats[c.id]=false});
+var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:''};
 function b64encodeUtf8(str){var bytes=new TextEncoder().encode(str),bin='';bytes.forEach(function(b){bin+=String.fromCharCode(b)});return btoa(bin)}
 function b64decodeUtf8(b64){var bin=atob(String(b64||'').replace(/\s/g,'')),bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes)}
 function apiUrl(repo,path){return API+'/repos/'+OWNER+'/'+repo+'/contents/'+path}
@@ -3744,13 +3732,8 @@ function syncGet(repo,path){
 if(token){
  try{
   var got=syncGet(DATA_REPO,'data.json');
-  if(got){JSON.parse(got.text);lsSet(KEY,got.text);state.dataSha=got.sha;state.loaded=true;state.lastStatus='已從私人倉庫載入完整資料。';}
+  if(got){JSON.parse(got.text);lsSet(KEY,got.text);state.dataSha=got.sha;state.loaded=true;state.suppressUntil=Date.now()+6000;state.initialText=null;state.lastStatus='已從私人倉庫載入完整資料。編輯保存後會自動同步到 B；單純開啟不會覆蓋 B。';}
   else{state.loadError='私人倉庫裡找不到 data.json，尚未啟動自動保存，避免把空白資料寫上去。';}
-  if(state.loaded){
-   try{var cfg=syncGet(DATA_REPO,'publish-config.json');
-    if(cfg){state.configSha=cfg.sha;var parsed=JSON.parse(cfg.text);CATEGORIES.forEach(function(c){publicCats[c.id]=!!(parsed&&parsed[c.id])});}
-   }catch(e){/* 公開設定讀不到時維持全部私人 */}
-  }
  }catch(e){state.loadError='載入私人資料失敗（'+e.message+'），已保留本機資料，未啟動自動保存。請確認權杖與網路後重新整理。';}
 }
 function setStatus(msg){state.lastStatus=msg;var el=document.getElementById('wywSyncStatus');if(el)el.textContent=msg;}
@@ -3760,7 +3743,19 @@ function putFile(repo,path,text,sha,message){
   .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{status:r.status,json:j}})});
 }
 var saveTimer=null;
-function scheduleSave(){if(!token||!state.loaded||state.conflict)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,2500);setStatus('有修改，稍後自動保存到私人倉庫…');}
+var userTouched=false;
+['pointerdown','keydown','input','change'].forEach(function(ev){
+ document.addEventListener(ev,function(){userTouched=true;},true);
+});
+function scheduleSave(){if(!token||!state.loaded||state.conflict)return;
+ // 載入後短時間內 App 自己寫入的本機資料不算編輯：單純開啟不保存、也不覆蓋 B
+ if(state.suppressUntil&&Date.now()<state.suppressUntil){
+  if(!userTouched)state.initialText=lsGet(KEY);
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){if(lsGet(KEY)!==state.initialText)saveNow();},state.suppressUntil-Date.now()+200);
+  return;
+ }
+ clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,2500);setStatus('有修改，稍後自動保存到私人倉庫並同步到 B…');}
 function saveNow(){
  if(!token){setStatus('尚未連接 GitHub：請先輸入權杖並按「連接並載入」。自動保存未啟動。');return Promise.resolve(false);}
  if(!state.loaded){setStatus(state.loadError||'尚未成功載入私人資料，自動保存未啟動，避免覆蓋。');return Promise.resolve(false);}
@@ -3769,35 +3764,38 @@ function saveNow(){
  var text=lsGet(KEY);if(!text)return Promise.resolve(false);
  state.saving=true;setStatus('正在保存到私人倉庫…');
  return putFile(DATA_REPO,'data.json',text,state.dataSha,'WEAVE WORLD 私人資料自動保存').then(function(res){
+  if(res.status>=200&&res.status<300){
+   state.dataSha=res.json&&res.json.content&&res.json.content.sha;
+   setStatus('私人資料已保存，正在同步到 B 公開瀏覽網站…');
+   return syncViewer(text).then(function(v){
+    state.saving=false;
+    var now=new Date().toLocaleTimeString('zh-TW');
+    if(v.ok)setStatus('私人資料已保存，B 公開瀏覽網站已同步（'+now+'）。');
+    else setStatus('私人資料已保存，但 B 尚未更新（'+v.error+'）。可按「立即保存」重試同步 B。');
+    if(state.pending){state.pending=false;scheduleSave();}
+    return v.ok;
+   });
+  }
   state.saving=false;
-  if(res.status>=200&&res.status<300){state.dataSha=res.json&&res.json.content&&res.json.content.sha;setStatus('已保存到私人倉庫（'+new Date().toLocaleTimeString('zh-TW')+'）。');
-   if(state.pending){state.pending=false;scheduleSave();}return true;}
-  if(res.status===409||res.status===422){state.conflict=true;setStatus('保存衝突：私人倉庫資料已被其他裝置更新，已停下不硬覆蓋。請重新整理頁面載入最新資料。');return false;}
-  setStatus('保存失敗（GitHub 回覆 '+res.status+'），本機修改仍保留，稍後可按「立即保存」重試。');return false;
- }).catch(function(e){state.saving=false;setStatus('保存失敗（'+e.message+'），本機修改仍保留，稍後可按「立即保存」重試。');return false;});
+  if(res.status===409||res.status===422){state.conflict=true;setStatus('保存衝突：私人倉庫資料已被其他裝置更新，已停下不硬覆蓋，B 也未更新。請重新整理頁面載入最新資料。');return false;}
+  setStatus('私人資料保存失敗（GitHub 回覆 '+res.status+'），B 未更新；本機修改仍保留，稍後可按「立即保存」重試。');return false;
+ }).catch(function(e){state.saving=false;setStatus('私人資料保存失敗（'+e.message+'），B 未更新；本機修改仍保留，稍後可按「立即保存」重試。');return false;});
 }
 // 攔截 App 的 persist 寫入，觸發自動保存
 Storage.prototype.setItem=function(k,v){origSet.call(this,k,v);if(this===localStorage&&k===KEY)scheduleSave();};
-function saveConfig(){
- if(!token||!state.loaded)return;
- putFile(DATA_REPO,'publish-config.json',JSON.stringify(publicCats,null,2),state.configSha,'WEAVE WORLD 公開範圍設定')
- .then(function(res){if(res.status>=200&&res.status<300)state.configSha=res.json&&res.json.content&&res.json.content.sha;
-  else setStatus('公開範圍設定保存失敗（GitHub 回覆 '+res.status+'）。');})
- .catch(function(e){setStatus('公開範圍設定保存失敗（'+e.message+'）。');});
-}
-// ---- 公開資料過濾：預設全部私人，只帶勾選分類；個人資料/主頁詩句/圖庫/調色工坊永不公開 ----
+// ---- 公開資料：七分類全部同步；個人資料/主頁詩句/圖庫/調色工坊依 B 隱藏規則不進公開檔 ----
 var PUBLIC_SETTINGS_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter'];
-function buildPublicData(db,cats){
- db=db||{};cats=cats||{};
+function buildPublicData(db){
+ db=db||{};
  var books=Array.isArray(db.books)?db.books:[],worlds=Array.isArray(db.worlds)?db.worlds:[];
  var entries=Array.isArray(db.encyclopediaEntries)?db.encyclopediaEntries:[];
  var rolesLegacy=Array.isArray(db.roles)?db.roles:[];
- var pubBooks=cats.books?books.filter(function(b){return !b.cpDatabase}):[];
- var pubCp=cats.cp?books.filter(function(b){return !!b.cpDatabase}):[];
- var pubEntries=cats.roles?entries:[];
- var pubRolesLegacy=cats.roles?rolesLegacy:[];
- var pubOrgs=cats.organizations?worlds.filter(function(w){return w.kind==='organization'}):[];
- var pubWorlds=cats.worlds?worlds.filter(function(w){return w.kind!=='organization'}):[];
+ var pubBooks=books.filter(function(b){return !b.cpDatabase});
+ var pubCp=books.filter(function(b){return !!b.cpDatabase});
+ var pubEntries=entries;
+ var pubRolesLegacy=rolesLegacy;
+ var pubOrgs=worlds.filter(function(w){return w.kind==='organization'});
+ var pubWorlds=worlds.filter(function(w){return w.kind!=='organization'});
  var bookIds={},cpIds={},entryIds={},roleIds={},orgIds={},worldIds={};
  pubBooks.forEach(function(b){bookIds[b.id]=1});pubCp.forEach(function(b){cpIds[b.id]=1});
  pubEntries.forEach(function(e){entryIds[e.id]=1});pubRolesLegacy.forEach(function(r){roleIds[r.id]=1});
@@ -3816,8 +3814,8 @@ function buildPublicData(db,cats){
  var articles=(Array.isArray(db.articles)?db.articles:[]).filter(function(a){return ownerOk(a)||(a.folderId&&folderIds[a.folderId])});
  var settings={},src=db.settings||{};
  PUBLIC_SETTINGS_KEYS.forEach(function(k){if(src[k]!==undefined)settings[k]=src[k]});
- if(cats.books&&Array.isArray(src.archiveCategories))settings.archiveCategories=src.archiveCategories;
- if(cats.quotes&&Array.isArray(src.quoteLanguageCategories))settings.quoteLanguageCategories=src.quoteLanguageCategories;
+ if(Array.isArray(src.archiveCategories))settings.archiveCategories=src.archiveCategories;
+ if(Array.isArray(src.quoteLanguageCategories))settings.quoteLanguageCategories=src.quoteLanguageCategories;
  var out={
   books:pubBooks.concat(pubCp),
   worlds:pubWorlds.concat(pubOrgs),
@@ -3825,41 +3823,34 @@ function buildPublicData(db,cats){
   encyclopediaEntries:pubEntries,
   articles:articles,folders:folders,
   links:[],relationships:[],relLayout:{},
-  inspirations:cats.inspirations&&Array.isArray(db.inspirations)?db.inspirations:[],
-  quotes:cats.quotes&&Array.isArray(db.quotes)?db.quotes:[],
+  inspirations:Array.isArray(db.inspirations)?db.inspirations:[],
+  quotes:Array.isArray(db.quotes)?db.quotes:[],
   settings:settings
  };
- // 關係資料可能牽涉未公開的角色/世界，三者都公開才帶
- if(cats.roles&&cats.worlds&&cats.organizations){
-  out.links=Array.isArray(db.links)?db.links:[];
-  out.relationships=Array.isArray(db.relationships)?db.relationships:[];
-  out.relLayout=db.relLayout&&typeof db.relLayout==='object'?db.relLayout:{};
- }
+ // 全部同步，關係資料一併帶到 B
+ out.links=Array.isArray(db.links)?db.links:[];
+ out.relationships=Array.isArray(db.relationships)?db.relationships:[];
+ out.relLayout=db.relLayout&&typeof db.relLayout==='object'?db.relLayout:{};
  return out;
 }
-function publish(){
- if(!token||!state.loaded){setStatus('尚未連接並載入私人資料，不能發布。');return Promise.resolve(false);}
- var db;try{db=JSON.parse(lsGet(KEY)||'{}')}catch(e){setStatus('本機資料讀取失敗，不能發布。');return Promise.resolve(false);}
- var pub=buildPublicData(db,publicCats),text=JSON.stringify(pub);
- setStatus('正在發布到 B 公開瀏覽網站…');
+function syncViewer(text){
+ var db;try{db=JSON.parse(text||'{}')}catch(e){return Promise.resolve({ok:false,error:'本機資料讀取失敗'});}
+ var pubText=JSON.stringify(buildPublicData(db));
  return fetch(apiUrl(VIEWER_REPO,'public-data.json')+'?t='+Date.now(),{headers:headers()})
  .then(function(r){if(r.status===404)return null;if(!r.ok)throw new Error('GitHub 回覆 '+r.status);return r.json();})
- .then(function(cur){return putFile(VIEWER_REPO,'public-data.json',text,cur&&cur.sha,'WEAVE WORLD 公開資料發布');})
+ .then(function(cur){return putFile(VIEWER_REPO,'public-data.json',pubText,cur&&cur.sha,'WEAVE WORLD 公開資料自動同步');})
  .then(function(res){
-  if(res.status>=200&&res.status<300){setStatus('已發布到 B 公開瀏覽網站（'+new Date().toLocaleTimeString('zh-TW')+'）。');return true;}
-  setStatus('發布失敗（GitHub 回覆 '+res.status+'），B 網站維持上一版公開資料。');return false;
- }).catch(function(e){setStatus('發布失敗（'+e.message+'），B 網站維持上一版公開資料。');return false;});
+  if(res.status>=200&&res.status<300)return {ok:true};
+  return {ok:false,error:'GitHub 回覆 '+res.status};
+ }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={buildPublicData:buildPublicData,categories:CATEGORIES,state:state,
- getPublicCats:function(){return Object.assign({},publicCats)},saveNow:saveNow,publish:publish};
+window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer};
 // ---- 同步面板 ----
 function buildPanel(){
+ if(state.loaded&&state.initialText==null)state.initialText=lsGet(KEY);
  if(document.getElementById('wywSyncBtn'))return;
  var btn=document.createElement('button');btn.id='wywSyncBtn';btn.type='button';btn.textContent='GitHub 同步';
  var panel=document.createElement('div');panel.id='wywSyncPanel';panel.hidden=true;
- var catsHtml=CATEGORIES.map(function(c){
-  return '<label class="wyw-cat"><input type="checkbox" data-wyw-cat="'+c.id+'"'+(publicCats[c.id]?' checked':'')+'>'+c.label+'</label>';
- }).join('');
  panel.innerHTML='<h3>GitHub 同步</h3>'
  +'<div class="wyw-status" id="wywSyncStatus"></div>'
  +'<label>GitHub 細粒度權杖<br><input type="password" id="wywTokenInput" autocomplete="off" placeholder="貼上權杖（只存在這台裝置）"></label>'
@@ -3869,11 +3860,9 @@ function buildPanel(){
  +'<p class="wyw-note">權杖建立方式：到 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub 細粒度權杖頁面</a>，'
  +'Repository access 只選 <b>weave-world-data</b> 與 <b>weave-world</b> 兩個倉庫，'
  +'Permissions 的 Contents 選 Read and write。權杖只存在這台裝置的瀏覽器，不會寫進網站程式或資料。</p>'
- +'<h3>公開到 B 的範圍</h3><p class="wyw-note">預設全部私人。只有勾選的分類會在按下「發布到 B」後公開；'
- +'個人資料、主頁詩句、圖片圖庫、調色工坊永遠不會公開。</p>'
- +'<div class="wyw-cats">'+catsHtml+'</div>'
- +'<div class="wyw-row"><button type="button" class="primary" id="wywPublish">發布到 B</button></div>'
- +'<div id="wywPublishConfirm"></div>';
+ +'<h3>全部同步到 B</h3><p class="wyw-note">內容會全部同步到 B 公開瀏覽網站，不用選擇分類，也不用手動發布。'
+ +'在 A 編輯保存後，會自動先寫入私人倉庫，再自動更新 B：藏書篇章、命運交織、角色織譜、百業織錄、世界織卷、零碎殘篇、名句收藏全部同步。'
+ +'個人資料、主頁詩句、圖片圖庫、調色工坊依 B 的顯示規則，不會進公開資料。</p>';
  document.body.appendChild(btn);document.body.appendChild(panel);
  btn.addEventListener('click',function(){panel.hidden=!panel.hidden;});
  setStatus(state.loadError||state.lastStatus||(token?'已連接。':'尚未連接 GitHub：輸入權杖並按「連接並載入」後，才會載入私人資料並啟動自動保存。'));
@@ -3887,20 +3876,6 @@ function buildPanel(){
   token='';state.loaded=false;setStatus('權杖已從這台裝置清除，自動保存已停止。本機資料仍保留。');
  });
  document.getElementById('wywSaveNow').addEventListener('click',function(){saveNow();});
- panel.querySelectorAll('[data-wyw-cat]').forEach(function(cb){
-  cb.addEventListener('change',function(){publicCats[cb.dataset.wywCat]=cb.checked;saveConfig();
-   setStatus('公開範圍已更新（'+CATEGORIES.filter(function(c){return publicCats[c.id]}).map(function(c){return c.label}).join('、')||'全部私人'+'）。按下「發布到 B」後才會更新公開網站。');});
- });
- document.getElementById('wywPublish').addEventListener('click',function(){
-  var chosen=CATEGORIES.filter(function(c){return publicCats[c.id]});
-  var box=document.getElementById('wywPublishConfirm');
-  box.innerHTML='<div class="wyw-status">即將公開到 B 的分類：'+(chosen.length?chosen.map(function(c){return c.label}).join('、'):'（無，B 將清空為空資料）')
-   +'\n未勾選分類與個人資料、主頁詩句、圖片圖庫、調色工坊都不會公開。</div>'
-   +'<div class="wyw-row"><button type="button" class="primary" id="wywPublishYes">確認發布</button>'
-   +'<button type="button" id="wywPublishNo">取消</button></div>';
-  document.getElementById('wywPublishYes').addEventListener('click',function(){box.innerHTML='';publish();});
-  document.getElementById('wywPublishNo').addEventListener('click',function(){box.innerHTML='';});
- });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPanel);else buildPanel();
 })();
