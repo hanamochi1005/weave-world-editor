@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="e752d4cb7b15">
+<meta name="wyw-build" content="407061ddb83e">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4124,6 +4124,14 @@ function buildPublicData(db){
  out.links=Array.isArray(db.links)?db.links:[];
  out.relationships=Array.isArray(db.relationships)?db.relationships:[];
  out.relLayout=db.relLayout&&typeof db.relLayout==='object'?db.relLayout:{};
+ // 關係圖座標版本旗標必須跟座標一起帶到 B：原程式 ensureRelLayout() 在
+ // relLayoutV3 缺席時會把所有節點座標再平移一次（無 V2 時 x+460、y+92），
+ // 以為是舊版座標要遷移。先前只帶 relLayout 沒帶旗標，B 每次開啟都把
+ // 已遷移好的座標再往右推，節點跑出關係圖框外（中心節點若無存座標用
+ // 預設 640,360 不受影響，所以看起來只有其他節點跑掉）。
+ // 明確寫出 true/false，B 才能分辨「舊版座標待遷移」與「舊公開檔漏旗標」。
+ out.relLayoutV3=!!db.relLayoutV3;
+ out.relLayoutV2=!!db.relLayoutV2;
  return out;
 }
 function syncViewer(text){
@@ -4560,7 +4568,7 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='e752d4cb7b15';
+var BUILD_STAMP='407061ddb83e';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
