@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="8272bba4d523">
+<meta name="wyw-build" content="8cb49b649433">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3726,7 +3726,14 @@ html.welcome-mode .content {
 <script id="wyw-github-sync">
 (function(){
 'use strict';
-var OWNER='yukineko10522-hash',DATA_REPO='weave-world-data',VIEWER_REPO='weave-world';
+var FALLBACK_OWNER='hanamochi1005',DATA_REPO='weave-world-data',VIEWER_REPO='weave-world';
+// owner 從目前網址主機名自動判斷（xxx.github.io 的 xxx），改 GitHub 使用者名稱後
+// 新網址會自動用新 owner 讀寫倉庫，同步不斷；本機/其他環境 fallback hanamochi1005。
+function detectOwner(hostname){
+ var m=/^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\.github\.io$/i.exec(String(hostname||''));
+ return m?m[1].toLowerCase():FALLBACK_OWNER;
+}
+var OWNER=detectOwner(location.hostname);
 // A、B 在同一個 github.io 網域，localStorage 是共用的：A 必須用自己的鑰匙，
 // 不能跟 B 共用原程式的 wyw_reimagined_v1，否則開 B 會把 A 本機資料蓋成公開版
 //（名稱變「訪客」、頭像清空），再開 A 還可能把公開版存回私人倉庫。
@@ -4032,7 +4039,7 @@ function syncViewer(text){
   return {ok:false,error:'GitHub 回覆 '+res.status};
  }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile};
+window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile};
 
 // ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
 var hashCacheText=null,hashCacheVal=null;
@@ -4346,7 +4353,7 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='8272bba4d523';
+var BUILD_STAMP='8cb49b649433';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{

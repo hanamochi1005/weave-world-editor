@@ -3,8 +3,8 @@
 這是 WEAVE WORLD 的編輯網站程式倉庫，公開的只有程式，不存放任何填寫資料。
 完整資料存在私人倉庫 `weave-world-data`，公開瀏覽網站是 `weave-world`（B）。
 
-- A 網址：https://yukineko10522-hash.github.io/weave-world-editor/
-- B 網址：https://yukineko10522-hash.github.io/weave-world/
+- A 網址：https://hanamochi1005.github.io/weave-world-editor/
+- B 網址：https://hanamochi1005.github.io/weave-world/
 
 ## 使用方式
 
