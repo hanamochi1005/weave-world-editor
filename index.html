@@ -3700,6 +3700,19 @@ html.welcome-mode .content {
 #settings-github button.primary{background:var(--accent,#8a6d4b);color:#fff;border-color:transparent}
 #settings-github h3{margin:20px 0 8px;font-size:15px}
 #settings-github .wyw-note{color:var(--muted,#777);font-size:13px;line-height:1.7;margin:10px 0}
+/* 同步狀態膠囊：電腦版在右上頭像左邊；手機版在頭像菜單「偏好設定」上面 */
+.wyw-sync-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--surface2,#f3efe8);color:var(--ink,#333);font-size:12.5px;line-height:1.4;white-space:nowrap;cursor:pointer}
+.wyw-sync-pill .wyw-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:#c0392b}
+.wyw-sync-pill[data-state=synced] .wyw-dot{background:#4caf50}
+.wyw-sync-pill[data-state=unsynced] .wyw-dot{background:#c0392b}
+.wyw-sync-pill[data-state=syncing] .wyw-dot{background:#c0392b;animation:wywPulse 1s ease-in-out infinite}
+.wyw-sync-pill[data-state=offline] .wyw-dot{background:#9a9a9a}
+.wyw-sync-pill:disabled{cursor:default;opacity:.85}
+@keyframes wywPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.welcome-mode .wyw-sync-pill{display:none!important}
+#wywSyncMenuBtn{width:100%;justify-content:center;margin:0 0 8px;padding:11px;border-radius:9px;font-size:13px}
+@media(max-width:820px){#wywSyncPill{display:none!important}}
+@media(min-width:821px){#wywSyncMenuBtn{display:none!important}}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -3714,7 +3727,7 @@ var origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRemo
 function lsGet(k){try{return origGet.call(localStorage,k)}catch(e){return null}}
 function lsSet(k,v){try{origSet.call(localStorage,k,v)}catch(e){}}
 var token=(lsGet(TOKEN_KEY)||'').trim();
-var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:'',pendingChoice:null,uploadLocalOnStart:false,saveSuccessMsg:''};
+var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:'',pendingChoice:null,uploadLocalOnStart:false,saveSuccessMsg:'',manualSyncing:false,remoteChanged:false,remoteSha:null,saveFailed:false,viewerFailed:false,offline:(typeof navigator!=='undefined'&&navigator.onLine===false)};
 var COUNT_KEYS=['books','worlds','roles','encyclopediaEntries','articles','folders','inspirations','quotes','galleryItems','galleryCategories','links','relationships','customCharacters','trash'];
 function countContent(db){if(!db||typeof db!=='object')return 0;var n=0;COUNT_KEYS.forEach(function(k){if(Array.isArray(db[k]))n+=db[k].length});return n;}
 function parseDb(text){try{return JSON.parse(text||'null')}catch(e){return null}}
@@ -3834,7 +3847,7 @@ if(token){
   }else{state.loadError='私人倉庫裡找不到 data.json，尚未啟動自動保存，避免把空白資料寫上去。';}
  }catch(e){state.loadError='載入私人資料失敗（'+e.message+'），已保留本機資料，未啟動自動保存。請確認權杖與網路後重新整理。';}
 }
-function setStatus(msg){state.lastStatus=msg;var el=document.getElementById('wywSyncStatus');if(el)el.textContent=msg;}
+function setStatus(msg){state.lastStatus=msg;var el=document.getElementById('wywSyncStatus');if(el&&el.textContent!==msg)el.textContent=msg;updateSyncButtons();}
 function putFile(repo,path,text,sha,message){
  return fetch(apiUrl(repo,path),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},headers()),
   body:JSON.stringify(Object.assign({message:message,content:b64encodeUtf8(text)},sha?{sha:sha}:{}))})
@@ -3845,7 +3858,8 @@ var userTouched=false;
 ['pointerdown','keydown','input','change'].forEach(function(ev){
  document.addEventListener(ev,function(){userTouched=true;},true);
 });
-function scheduleSave(){if(!token||!state.loaded||state.conflict)return;
+function scheduleSave(){updateSyncButtons();if(!token||!state.loaded||state.conflict)return;
+ if(state.remoteChanged){setStatus('私人倉庫有其他裝置的更新，這台裝置也有修改。請按「點擊同步」確認要用哪一邊。');return;}
  // 載入後短時間內 App 自己寫入的本機資料不算編輯：單純開啟不保存、也不覆蓋 B
  if(state.suppressUntil&&Date.now()<state.suppressUntil){
   if(!userTouched)state.initialText=lsGet(KEY);
@@ -3855,33 +3869,35 @@ function scheduleSave(){if(!token||!state.loaded||state.conflict)return;
  }
  clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,2500);setStatus('有修改，稍後自動保存到私人倉庫並同步到 B…');}
 function saveNow(){
+ clearTimeout(saveTimer);
  if(!token){setStatus('尚未連接 GitHub：請先輸入權杖並按「連接並載入」。自動保存未啟動。');return Promise.resolve(false);}
  if(!state.loaded){setStatus(state.loadError||'尚未成功載入私人資料，自動保存未啟動，避免覆蓋。');return Promise.resolve(false);}
  if(state.conflict){setStatus('私人倉庫資料已被其他裝置更新，保存已停下。請重新整理頁面載入最新資料後再編輯。');return Promise.resolve(false);}
  if(state.saving){state.pending=true;return Promise.resolve(false);}
  var text=lsGet(KEY);if(!text)return Promise.resolve(false);
- state.saving=true;setStatus('正在保存到私人倉庫…');
+ state.saving=true;state.saveFailed=false;updateSyncButtons();setStatus('正在保存到私人倉庫…');
  return putFile(DATA_REPO,'data.json',text,state.dataSha,'WEAVE WORLD 私人資料自動保存').then(function(res){
   if(res.status>=200&&res.status<300){
    state.dataSha=res.json&&res.json.content&&res.json.content.sha;
    writeBaseline(state.dataSha,text);
    setStatus('私人資料已保存，正在同步到 B 公開瀏覽網站…');
    return syncViewer(text).then(function(v){
-    state.saving=false;
+    state.saving=false;state.viewerFailed=!v.ok;state.remoteChanged=false;state.remoteSha=null;
     var now=new Date().toLocaleTimeString('zh-TW');
     if(v.ok){setStatus(state.saveSuccessMsg?state.saveSuccessMsg+'（'+now+'）':'私人資料已保存，B 公開瀏覽網站已同步（'+now+'）。');state.saveSuccessMsg='';}
     else setStatus('私人資料已保存，但 B 尚未更新（'+v.error+'）。可按「立即保存」重試同步 B。');
+    updateSyncButtons();
     if(state.pending){state.pending=false;scheduleSave();}
     return v.ok;
    });
   }
-  state.saving=false;
-  if(res.status===409||res.status===422){state.conflict=true;setStatus('保存衝突：私人倉庫資料已被其他裝置更新，已停下不硬覆蓋，B 也未更新。請重新整理頁面載入最新資料。');return false;}
-  setStatus('私人資料保存失敗（GitHub 回覆 '+res.status+'），B 未更新；本機修改仍保留，稍後可按「立即保存」重試。');return false;
- }).catch(function(e){state.saving=false;setStatus('私人資料保存失敗（'+e.message+'），B 未更新；本機修改仍保留，稍後可按「立即保存」重試。');return false;});
+  state.saving=false;state.saveFailed=true;updateSyncButtons();
+  if(res.status===409||res.status===422){state.conflict=true;state.remoteChanged=true;setStatus('保存衝突：私人倉庫資料已被其他裝置更新，已停下不硬覆蓋，B 也未更新。請按「點擊同步」確認要用哪一邊。');updateSyncButtons();return false;}
+  setStatus('私人資料保存失敗（GitHub 回覆 '+res.status+'），B 未更新；本機修改仍保留，可按「點擊同步」重試。');return false;
+ }).catch(function(e){state.saving=false;state.saveFailed=true;if(navigator.onLine===false)state.offline=true;setStatus('私人資料保存失敗（'+e.message+'），B 未更新；本機修改仍保留，可按「點擊同步」重試。');updateSyncButtons();return false;});
 }
 // 攔截 App 的 persist 寫入，觸發自動保存
-Storage.prototype.setItem=function(k,v){origSet.call(this,k,v);if(this===localStorage&&k===KEY)scheduleSave();};
+Storage.prototype.setItem=function(k,v){origSet.call(this,k,v);if(this===localStorage&&k===KEY&&!state.applyingRemote)scheduleSave();};
 // ---- 公開資料：七分類全部同步；個人資料/主頁詩句/圖庫/調色工坊依 B 隱藏規則不進公開檔 ----
 var PUBLIC_SETTINGS_KEYS=['theme','bgLight','textLight','dialogueLight','highlightLight','menuBgLight','bgDark','textDark','dialogueDark','highlightDark','highlight','quoteLight','quoteDark','fontSize','interfaceFontSize','lineHeight','statsWordMode','tocHeadingLevels','charListSort','charWorldFilter'];
 function buildPublicData(db){
@@ -3943,7 +3959,175 @@ function syncViewer(text){
   return {ok:false,error:'GitHub 回覆 '+res.status};
  }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline};
+window.__wywSync={buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons};
+
+// ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
+var hashCacheText=null,hashCacheVal=null;
+function localHash(){
+ var text=lsGet(KEY);
+ if(text===hashCacheText)return hashCacheVal;
+ hashCacheText=text;hashCacheVal=hashDb(parseDb(text));
+ return hashCacheVal;
+}
+function localDirty(){
+ var baseline=readBaseline();
+ if(!baseline)return true;
+ return localHash()!==baseline.hash;
+}
+function syncButtonState(){
+ if(state.offline||navigator.onLine===false)return 'offline';
+ if(state.saving||state.manualSyncing)return 'syncing';
+ if(!token)return 'unsynced';
+ if(state.pendingChoice||state.conflict||state.loadError||!state.loaded)return 'unsynced';
+ if(state.remoteChanged||state.saveFailed||state.viewerFailed)return 'unsynced';
+ if(localDirty())return 'unsynced';
+ return 'synced';
+}
+var SYNC_LABELS={synced:'已同步',unsynced:'點擊同步',syncing:'同步中',offline:'無網路'};
+function updateSyncButtons(){
+ var st=syncButtonState();
+ ['wywSyncPill','wywSyncMenuBtn'].forEach(function(id){
+  var btn=document.getElementById(id);if(!btn)return;
+  btn.setAttribute('data-state',st);
+  btn.disabled=(st!=='unsynced');
+  var label=btn.querySelector('.wyw-sync-label');
+  if(label&&label.textContent!==SYNC_LABELS[st])label.textContent=SYNC_LABELS[st];
+ });
+}
+function makeSyncButton(id){
+ var btn=document.createElement('button');
+ btn.type='button';btn.id=id;btn.className='wyw-sync-pill';
+ btn.innerHTML='<span class="wyw-dot"></span><span class="wyw-sync-label">點擊同步</span>';
+ btn.addEventListener('click',function(){manualSync();});
+ return btn;
+}
+function ensureSyncButtons(){
+ var actions=document.querySelector('.top-actions');
+ var wrap=actions&&actions.querySelector('.profile-wrap');
+ if(actions&&wrap&&!document.getElementById('wywSyncPill')){
+  actions.insertBefore(makeSyncButton('wywSyncPill'),wrap);
+ }
+ var menu=document.getElementById('profileMenu');
+ var settingsBtn=document.getElementById('openProfileSettings');
+ if(menu&&settingsBtn&&!document.getElementById('wywSyncMenuBtn')){
+  menu.insertBefore(makeSyncButton('wywSyncMenuBtn'),settingsBtn);
+ }
+ updateSyncButtons();
+}
+function goSettingsSync(){
+ var menu=document.getElementById('profileMenu');
+ if(menu)menu.hidden=true;
+ state.stayInSyncUntil=Date.now()+30000;
+ if(typeof window.go==='function')window.go('settings');
+ else{var b=document.querySelector('[data-page="settings"]');if(b)b.click();}
+ ensureSyncSection();refreshChoice();
+ var tries=0;
+ var timer=setInterval(function(){
+  tries++;ensureSyncSection();refreshChoice();
+  if(restoreSyncView(false)||tries>=10)clearInterval(timer);
+ },200);
+}
+function refreshChoice(){
+ var box=document.getElementById('wywChoice');
+ if(box)box.hidden=!state.pendingChoice;
+ if(state.pendingChoice&&state.loadError)setStatus(state.loadError);
+}
+function fetchRemote(){
+ return fetch(apiUrl(DATA_REPO,'data.json')+'?t='+Date.now(),{headers:headers()})
+ .then(function(r){
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('GitHub 回覆 '+r.status);
+  return r.json();
+ }).then(function(j){
+  if(!j)return null;
+  return {sha:j.sha,text:b64decodeUtf8(j.content)};
+ });
+}
+function checkRemote(){
+ if(!token||!state.loaded||state.saving||state.manualSyncing||state.pendingChoice)return Promise.resolve(false);
+ if(navigator.onLine===false){state.offline=true;updateSyncButtons();return Promise.resolve(false);}
+ return fetchRemote().then(function(got){
+  state.offline=false;
+  if(got&&state.dataSha&&got.sha!==state.dataSha){
+   state.remoteChanged=true;state.remoteSha=got.sha;
+   setStatus(localDirty()?'私人倉庫有其他裝置的更新，這台裝置也有修改。請按「點擊同步」確認要用哪一邊。':'私人倉庫有其他裝置的更新。請按「點擊同步」載入最新資料。');
+  }else if(got&&got.sha===state.dataSha&&state.remoteChanged){
+   state.remoteChanged=false;state.remoteSha=null;
+  }
+  updateSyncButtons();
+  return state.remoteChanged;
+ }).catch(function(){
+  if(navigator.onLine===false){state.offline=true;updateSyncButtons();}
+  return false;
+ });
+}
+function manualSync(){
+ var st=syncButtonState();
+ if(st!=='unsynced')return Promise.resolve(false);
+ if(!token||state.pendingChoice){goSettingsSync();return Promise.resolve(false);}
+ clearTimeout(saveTimer);
+ state.manualSyncing=true;updateSyncButtons();setStatus('正在確認私人倉庫最新狀態…');
+ return fetchRemote().then(function(got){
+  state.offline=false;
+  var localText=lsGet(KEY),localDb=parseDb(localText),localCount=countContent(localDb);
+  var baseline=readBaseline();
+  function finishSave(sha){
+   state.dataSha=sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';state.loaded=true;
+   state.manualSyncing=false;
+   return saveNow();
+  }
+  if(!got){
+   if(localCount>0)return finishSave(null);
+   state.manualSyncing=false;updateSyncButtons();goSettingsSync();return false;
+  }
+  var privateDb=parseDb(got.text);
+  if(!privateDb)throw new Error('私人資料格式無法讀取');
+  var privateCount=countContent(privateDb);
+  var remoteChanged=baseline?got.sha!==baseline.sha:(mainEqual(localDb,privateDb)?false:got.sha!==state.dataSha);
+  var dirty=baseline?localHash()!==baseline.hash:!(localCount===privateCount&&mainEqual(localDb,privateDb));
+  if(privateCount===0&&localCount>0)return finishSave(got.sha);
+  if(!remoteChanged&&!dirty){
+   state.dataSha=got.sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';state.loaded=true;
+   state.saveFailed=false;state.viewerFailed=false;
+   if(!baseline)writeBaseline(got.sha,localDb);
+   state.manualSyncing=false;setStatus('已與私人倉庫同步。');updateSyncButtons();return true;
+  }
+  if(!remoteChanged&&dirty)return finishSave(got.sha);
+  if(remoteChanged&&!dirty){
+   // 私人較新：載入私人資料後重新整理讓 App 用最新資料初始化
+   writeBaseline(got.sha,privateDb);
+   state.applyingRemote=true;lsSet(KEY,got.text);state.applyingRemote=false;
+   state.dataSha=got.sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';
+   setStatus('已載入私人倉庫最新資料，重新整理中…');
+   location.reload();
+   return true;
+  }
+  if(localCount===privateCount&&mainEqual(localDb,privateDb))return finishSave(got.sha);
+  // 兩邊都改：不直接覆蓋，跳偏好設定 GitHub 同步區讓造物主選擇
+  state.pendingChoice={privateText:got.text,privateDb:privateDb,sha:got.sha,localCount:localCount,privateCount:privateCount};
+  state.loadError='這台裝置有資料（共 '+localCount+' 筆），私人倉庫也有資料（共 '+privateCount+' 筆），兩邊都比上次同步時更新過。已停下，沒有覆蓋任何一邊。請在下方選擇要用哪一邊的資料。';
+  state.remoteChanged=true;state.remoteSha=got.sha;state.conflict=false;
+  state.manualSyncing=false;updateSyncButtons();
+  goSettingsSync();
+  return false;
+ }).catch(function(e){
+  state.manualSyncing=false;state.saveFailed=true;
+  if(navigator.onLine===false)state.offline=true;
+  setStatus('同步失敗（'+e.message+'），本機資料仍保留，可稍後按「點擊同步」重試。');
+  updateSyncButtons();
+  return false;
+ });
+}
+window.addEventListener('offline',function(){state.offline=true;updateSyncButtons();});
+window.addEventListener('online',function(){
+ state.offline=false;updateSyncButtons();
+ // 網路恢復自動同步：離線編輯/保存失敗/離線開啟未載入，都自動確認並同步
+ if(token&&!state.pendingChoice&&(!state.loaded||state.saveFailed||state.viewerFailed||localDirty()))manualSync();
+ else checkRemote();
+});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkRemote();});
+window.addEventListener('focus',function(){checkRemote();});
+setInterval(checkRemote,45000);
 // ---- 同步區段：放在偏好設定「資料管理」與「系統資訊」之間，不用懸浮窗 ----
 function syncSectionHTML(){
  return '<div class="setting-head-v4"><div><h2>GitHub 同步</h2>'
@@ -3974,7 +4158,7 @@ function wireSyncSection(){
  });
  document.getElementById('wywClearToken').addEventListener('click',function(){
   try{origRemove.call(localStorage,TOKEN_KEY);origRemove.call(localStorage,BASELINE_KEY)}catch(e){}
-  token='';state.loaded=false;setStatus('權杖已從這台裝置清除，自動保存已停止。本機資料仍保留。');
+  token='';state.loaded=false;state.remoteChanged=false;setStatus('權杖已從這台裝置清除，自動保存已停止。本機資料仍保留。');updateSyncButtons();
  });
  document.getElementById('wywSaveNow').addEventListener('click',function(){
   markReturnToSync();
@@ -4011,11 +4195,12 @@ function restoreSyncView(clearMarker){
  return true;
 }
 function ensureSyncSection(){
+ ensureSyncButtons();
  if(state.loaded&&state.initialText==null)state.initialText=lsGet(KEY);
  var nav=document.querySelector('.settings-index-v4');
  var systemSec=document.getElementById('settings-system');
  if(!nav||!systemSec)return;
- if(document.getElementById('settings-github'))return;
+ if(document.getElementById('settings-github')){refreshChoice();return;}
  // 目錄頁籤：插在「系統資訊」之前（即資料管理與系統資訊之間）
  var systemTab=nav.querySelector('[data-settings-target="system"]');
  if(systemTab&&!nav.querySelector('[data-settings-target="github"]')){
@@ -4062,6 +4247,17 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 })();
 </script>
 
+<script id="wyw-service-worker">
+(function(){
+'use strict';
+// 離線快取：有網路打開過一次後，沒網路也能打開；頁面 network-first，不被舊快取卡住
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+ window.addEventListener('load',function(){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+ });
+}
+})();
+</script>
 <script id="wyw-json-import-no-create">
 (function(){
 'use strict';
