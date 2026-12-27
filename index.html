@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="76a6a3216e95">
+<meta name="wyw-build" content="569406a25b8a">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4563,6 +4563,17 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 })();
 </script>
 
+<style id="wyw-common-style">
+/* A、B 關閉按鈕只要叉叉：透明底、無邊框圓圈、無陰影
+   （造物主 2026-12-28 指定，A、B 都改）。只改外觀不強制顯示，
+   原本隱藏的關閉按鈕維持隱藏；關係全屏 X 的顯示由 B 唯讀層另外保證。 */
+html body .rel-fs-close,html body .inspiration-modal-close,
+html body .quickbar-close-x,html body .quickbar-top-close,
+html body #closeWorldDetails,html body #closeOrganizationDetails,
+html body #closeRoleDetails,html body [data-close-preview]{
+ background:transparent!important;border:none!important;
+ border-radius:0!important;box-shadow:none!important}
+</style>
 <script id="wyw-restore-route-on-refresh">
 (function(){
 'use strict';
@@ -4665,7 +4676,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='76a6a3216e95';
+var BUILD_STAMP='569406a25b8a';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
