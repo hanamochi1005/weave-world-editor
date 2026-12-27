@@ -1,13 +1,17 @@
-// WEAVE WORLD 離線快取（wyw-editor-v1）
+// WEAVE WORLD 離線快取（wyw-editor-v2）
 // 策略：頁面與 public-data.json 都是 network-first——有網路抓最新並更新快取，
 // 離線用上次快取。更新程式後重新整理就能拿到新版，不被舊快取卡住。
 // GitHub API 等跨網域請求不攔截、不快取。
-var CACHE = 'wyw-editor-v1';
+var CACHE = 'wyw-editor-v2';
 self.addEventListener('install', function (event) {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(['./', './index.html']).catch(function () {});
+      return Promise.all(['./', './index.html'].map(function (u) {
+        return fetch(u, { cache: 'no-store' }).then(function (res) {
+          if (res && res.ok) return cache.put('./index.html', res);
+        }).catch(function () {});
+      }));
     })
   );
 });
@@ -20,7 +24,8 @@ self.addEventListener('activate', function (event) {
   );
 });
 function networkFirst(event, cacheKey) {
-  return fetch(event.request).then(function (res) {
+  // no-store：繞過 GitHub Pages 約 10 分鐘的 HTTP 快取，關閉重開也抓最新程式
+  return fetch(event.request, { cache: 'no-store' }).then(function (res) {
     if (res && res.ok) {
       var clone = res.clone();
       caches.open(CACHE).then(function (cache) { cache.put(cacheKey, clone); });
