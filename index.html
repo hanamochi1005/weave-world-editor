@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="545ab808f163">
+<meta name="wyw-build" content="b2de839a5682">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3709,7 +3709,8 @@ html.welcome-mode .content {
 #settings-github button.primary{background:var(--accent,#8a6d4b);color:#fff;border-color:transparent}
 #settings-github h3{margin:20px 0 8px;font-size:15px}
 #settings-github .wyw-note{color:var(--muted,#777);font-size:13px;line-height:1.7;margin:10px 0}
-/* 同步狀態膠囊：電腦版在右上頭像左邊；手機版在頭像菜單「偏好設定」上面 */
+/* 同步狀態膠囊：電腦版在右上頭像左邊；手機版膠囊在頭像菜單「偏好設定」上面，
+   上傳資料按鈕手機版也在頂欄右上頭像左邊（造物主 2026-12-28 指定） */
 .wyw-sync-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--surface2,#f3efe8);color:var(--ink,#333);font-size:12.5px;line-height:1.4;white-space:nowrap;cursor:pointer}
 .wyw-sync-pill .wyw-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:#c0392b}
 .wyw-sync-pill[data-state=synced] .wyw-dot{background:#4caf50}
@@ -3718,13 +3719,14 @@ html.welcome-mode .content {
 .wyw-sync-pill[data-state=offline] .wyw-dot{background:#9a9a9a}
 .wyw-sync-pill:disabled{cursor:default;opacity:.85}
 @keyframes wywPulse{0%,100%{opacity:1}50%{opacity:.35}}
-.welcome-mode .wyw-sync-pill,.welcome-mode .wyw-sync-group{display:none!important}
+.welcome-mode .wyw-sync-pill,.welcome-mode .wyw-sync-group,.welcome-mode .wyw-upload-btn{display:none!important}
 .wyw-sync-group{display:inline-flex;align-items:center;gap:8px}
 .wyw-upload-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:6px 14px;border-radius:999px;border:1px solid var(--accent,#8a6d4b);background:var(--accent,#8a6d4b);color:#fff;font-size:12.5px;line-height:1.4;white-space:nowrap;cursor:pointer}
 .wyw-upload-btn:disabled{cursor:default;opacity:.65}
 #wywSyncGroupMenu{width:100%;margin:0 0 8px}
-#wywSyncGroupMenu .wyw-sync-pill,#wywSyncGroupMenu .wyw-upload-btn{flex:1;justify-content:center;padding:11px;border-radius:9px;font-size:13px}
-@media(max-width:820px){#wywSyncGroupDesktop{display:none!important}}
+#wywSyncGroupMenu .wyw-sync-pill{flex:1;justify-content:center;padding:11px;border-radius:9px;font-size:13px}
+#wywUploadMobileBtn{display:none}
+@media(max-width:820px){#wywSyncGroupDesktop{display:none!important}#wywUploadMobileBtn{display:inline-flex;padding:6px 11px;font-size:12px}}
 @media(min-width:821px){#wywSyncGroupMenu{display:none!important}}
 </style>
 <script id="wyw-github-sync">
@@ -4079,7 +4081,7 @@ function updateSyncButtons(){
  });
  // 上傳資料：隨時可按（已同步也可按，防自動同步漏掉）；只有上傳中不可重按
  var upLabel=state.uploading?'上傳中':(state.uploadFlash||'上傳資料');
- ['wywUploadBtn','wywUploadMenuBtn'].forEach(function(id){
+ ['wywUploadBtn','wywUploadMobileBtn'].forEach(function(id){
   var btn=document.getElementById(id);if(!btn)return;
   btn.disabled=!!state.uploading;
   if(btn.textContent!==upLabel)btn.textContent=upLabel;
@@ -4102,8 +4104,9 @@ function makeUploadButton(id){
 function makeSyncGroup(groupId,pillId,uploadId){
  var group=document.createElement('span');
  group.id=groupId;group.className='wyw-sync-group';
+ // 電腦版順序由左到右：上傳資料、已同步、頭像（造物主 2026-12-28 指定）
+ if(uploadId)group.appendChild(makeUploadButton(uploadId));
  group.appendChild(makeSyncButton(pillId));
- group.appendChild(makeUploadButton(uploadId));
  return group;
 }
 function ensureSyncButtons(){
@@ -4112,9 +4115,14 @@ function ensureSyncButtons(){
  if(actions&&wrap&&!document.getElementById('wywSyncGroupDesktop')){
   actions.insertBefore(makeSyncGroup('wywSyncGroupDesktop','wywSyncPill','wywUploadBtn'),wrap);
  }
+ // 手機版上傳資料在頂欄右上頭像左邊，不放頭像菜單（造物主 2026-12-28 指定）；
+ // 手機版已同步膠囊維持在頭像菜單「偏好設定」上面，避免頂欄擠壓。
+ if(actions&&wrap&&!document.getElementById('wywUploadMobileBtn')){
+  actions.insertBefore(makeUploadButton('wywUploadMobileBtn'),wrap);
+ }
  var settingsBtn=document.getElementById('openProfileSettings');
  if(settingsBtn&&settingsBtn.parentNode&&!document.getElementById('wywSyncGroupMenu')){
-  settingsBtn.parentNode.insertBefore(makeSyncGroup('wywSyncGroupMenu','wywSyncMenuBtn','wywUploadMenuBtn'),settingsBtn);
+  settingsBtn.parentNode.insertBefore(makeSyncGroup('wywSyncGroupMenu','wywSyncMenuBtn',null),settingsBtn);
  }
  updateSyncButtons();
 }
@@ -4441,7 +4449,7 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='545ab808f163';
+var BUILD_STAMP='b2de839a5682';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
