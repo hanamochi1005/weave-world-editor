@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="8cb49b649433">
+<meta name="wyw-build" content="545ab808f163">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3718,10 +3718,14 @@ html.welcome-mode .content {
 .wyw-sync-pill[data-state=offline] .wyw-dot{background:#9a9a9a}
 .wyw-sync-pill:disabled{cursor:default;opacity:.85}
 @keyframes wywPulse{0%,100%{opacity:1}50%{opacity:.35}}
-.welcome-mode .wyw-sync-pill{display:none!important}
-#wywSyncMenuBtn{width:100%;justify-content:center;margin:0 0 8px;padding:11px;border-radius:9px;font-size:13px}
-@media(max-width:820px){#wywSyncPill{display:none!important}}
-@media(min-width:821px){#wywSyncMenuBtn{display:none!important}}
+.welcome-mode .wyw-sync-pill,.welcome-mode .wyw-sync-group{display:none!important}
+.wyw-sync-group{display:inline-flex;align-items:center;gap:8px}
+.wyw-upload-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:6px 14px;border-radius:999px;border:1px solid var(--accent,#8a6d4b);background:var(--accent,#8a6d4b);color:#fff;font-size:12.5px;line-height:1.4;white-space:nowrap;cursor:pointer}
+.wyw-upload-btn:disabled{cursor:default;opacity:.65}
+#wywSyncGroupMenu{width:100%;margin:0 0 8px}
+#wywSyncGroupMenu .wyw-sync-pill,#wywSyncGroupMenu .wyw-upload-btn{flex:1;justify-content:center;padding:11px;border-radius:9px;font-size:13px}
+@media(max-width:820px){#wywSyncGroupDesktop{display:none!important}}
+@media(min-width:821px){#wywSyncGroupMenu{display:none!important}}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -3746,7 +3750,7 @@ var origSet=Storage.prototype.setItem,origGet=Storage.prototype.getItem,origRemo
 function lsGet(k){try{return origGet.call(localStorage,k)}catch(e){return null}}
 function lsSet(k,v){try{origSet.call(localStorage,k,v)}catch(e){}}
 var token=(lsGet(TOKEN_KEY)||'').trim();
-var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:'',pendingChoice:null,uploadLocalOnStart:false,saveSuccessMsg:'',manualSyncing:false,remoteChanged:false,remoteSha:null,saveFailed:false,viewerFailed:false,offline:(typeof navigator!=='undefined'&&navigator.onLine===false)};
+var state={loaded:false,loadError:'',dataSha:null,saving:false,pending:null,conflict:false,lastStatus:'',pendingChoice:null,uploadLocalOnStart:false,saveSuccessMsg:'',manualSyncing:false,uploading:false,uploadFlash:'',remoteChanged:false,remoteSha:null,saveFailed:false,viewerFailed:false,offline:(typeof navigator!=='undefined'&&navigator.onLine===false)};
 var COUNT_KEYS=['books','worlds','roles','encyclopediaEntries','articles','folders','inspirations','quotes','galleryItems','galleryCategories','links','relationships','customCharacters','trash'];
 function countContent(db){if(!db||typeof db!=='object')return 0;var n=0;COUNT_KEYS.forEach(function(k){if(Array.isArray(db[k]))n+=db[k].length});return n;}
 function parseDb(text){try{return JSON.parse(text||'null')}catch(e){return null}}
@@ -4039,7 +4043,7 @@ function syncViewer(text){
   return {ok:false,error:'GitHub 回覆 '+res.status};
  }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile};
+window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile};
 
 // ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
 var hashCacheText=null,hashCacheVal=null;
@@ -4056,7 +4060,7 @@ function localDirty(){
 }
 function syncButtonState(){
  if(state.offline||navigator.onLine===false)return 'offline';
- if(state.saving||state.manualSyncing)return 'syncing';
+ if(state.saving||state.manualSyncing||state.uploading)return 'syncing';
  if(!token)return 'unsynced';
  if(state.pendingChoice||state.conflict||state.loadError||!state.loaded)return 'unsynced';
  if(state.remoteChanged||state.saveFailed||state.viewerFailed)return 'unsynced';
@@ -4073,6 +4077,13 @@ function updateSyncButtons(){
   var label=btn.querySelector('.wyw-sync-label');
   if(label&&label.textContent!==SYNC_LABELS[st])label.textContent=SYNC_LABELS[st];
  });
+ // 上傳資料：隨時可按（已同步也可按，防自動同步漏掉）；只有上傳中不可重按
+ var upLabel=state.uploading?'上傳中':(state.uploadFlash||'上傳資料');
+ ['wywUploadBtn','wywUploadMenuBtn'].forEach(function(id){
+  var btn=document.getElementById(id);if(!btn)return;
+  btn.disabled=!!state.uploading;
+  if(btn.textContent!==upLabel)btn.textContent=upLabel;
+ });
 }
 function makeSyncButton(id){
  var btn=document.createElement('button');
@@ -4081,18 +4092,95 @@ function makeSyncButton(id){
  btn.addEventListener('click',function(){manualSync();});
  return btn;
 }
+function makeUploadButton(id){
+ var btn=document.createElement('button');
+ btn.type='button';btn.id=id;btn.className='wyw-upload-btn';
+ btn.textContent='上傳資料';
+ btn.addEventListener('click',function(){uploadData();});
+ return btn;
+}
+function makeSyncGroup(groupId,pillId,uploadId){
+ var group=document.createElement('span');
+ group.id=groupId;group.className='wyw-sync-group';
+ group.appendChild(makeSyncButton(pillId));
+ group.appendChild(makeUploadButton(uploadId));
+ return group;
+}
 function ensureSyncButtons(){
  var actions=document.querySelector('.top-actions');
  var wrap=actions&&actions.querySelector('.profile-wrap');
- if(actions&&wrap&&!document.getElementById('wywSyncPill')){
-  actions.insertBefore(makeSyncButton('wywSyncPill'),wrap);
+ if(actions&&wrap&&!document.getElementById('wywSyncGroupDesktop')){
+  actions.insertBefore(makeSyncGroup('wywSyncGroupDesktop','wywSyncPill','wywUploadBtn'),wrap);
  }
- var menu=document.getElementById('profileMenu');
  var settingsBtn=document.getElementById('openProfileSettings');
- if(settingsBtn&&settingsBtn.parentNode&&!document.getElementById('wywSyncMenuBtn')){
-  settingsBtn.parentNode.insertBefore(makeSyncButton('wywSyncMenuBtn'),settingsBtn);
+ if(settingsBtn&&settingsBtn.parentNode&&!document.getElementById('wywSyncGroupMenu')){
+  settingsBtn.parentNode.insertBefore(makeSyncGroup('wywSyncGroupMenu','wywSyncMenuBtn','wywUploadMenuBtn'),settingsBtn);
  }
  updateSyncButtons();
+}
+function flashUpload(msg){
+ state.uploadFlash=msg;updateSyncButtons();
+ setTimeout(function(){if(state.uploadFlash===msg){state.uploadFlash='';updateSyncButtons();}},2600);
+}
+// 上傳資料：強制把本機資料上傳私人倉庫並同步 B（走既有立即保存 saveNow 邏輯）。
+// 衝突保護保留：先確認私人倉庫狀態，私人已被其他裝置改過且與本機不同時停下選擇，不硬覆蓋。
+function uploadData(){
+ if(state.uploading||state.saving||state.manualSyncing)return Promise.resolve(false);
+ if(state.offline||navigator.onLine===false){
+  setStatus('目前無網路，無法上傳資料。恢復網路後再按「上傳資料」。');
+  flashUpload('無網路，稍後再試');
+  return Promise.resolve(false);
+ }
+ if(!token||state.pendingChoice||!state.loaded){goSettingsSync();return Promise.resolve(false);}
+ clearTimeout(saveTimer);
+ state.uploading=true;state.uploadFlash='';updateSyncButtons();
+ setStatus('正在上傳這台裝置的資料到私人倉庫，並同步 B…');
+ return fetchRemote().then(function(got){
+  state.offline=false;
+  var localText=lsGet(KEY),localDb=parseDb(localText),localCount=countContent(localDb);
+  if(looksLikePublicDb(localDb)){
+   state.uploading=false;updateSyncButtons();
+   setStatus('偵測到本機是 B 公開版資料，已停下不上傳，避免覆蓋私人完整資料。');
+   flashUpload('已停下，未上傳');
+   return false;
+  }
+  function finishUpload(sha){
+   state.dataSha=sha;state.remoteChanged=false;state.remoteSha=null;state.conflict=false;state.loadError='';state.loaded=true;
+   state.saveSuccessMsg='已把這台裝置的資料上傳到私人倉庫，並同步 B。';
+   return saveNow().then(function(ok){
+    state.uploading=false;updateSyncButtons();
+    if(!ok)flashUpload('上傳未完成，請重試');
+    return ok;
+   });
+  }
+  if(!got){
+   if(localCount>0)return finishUpload(null);
+   state.uploading=false;updateSyncButtons();goSettingsSync();return false;
+  }
+  var privateDb=parseDb(got.text);
+  if(!privateDb)throw new Error('私人資料格式無法讀取');
+  var privateCount=countContent(privateDb);
+  var baseline=readBaseline();
+  var remoteChanged=baseline?got.sha!==baseline.sha:got.sha!==state.dataSha;
+  var sameMain=(localCount===privateCount&&mainEqual(localDb,privateDb));
+  if(remoteChanged&&!sameMain){
+   // 私人倉庫已被其他裝置更新、與本機不同：停下讓造物主選擇，不硬覆蓋
+   state.pendingChoice={privateText:got.text,privateDb:privateDb,sha:got.sha,localCount:localCount,privateCount:privateCount};
+   state.loadError='私人倉庫已有其他裝置更新的資料（共 '+privateCount+' 筆），與這台裝置（共 '+localCount+' 筆）不同。已停下，沒有覆蓋任何一邊。請在下方選擇要用哪一邊的資料。';
+   state.remoteChanged=true;state.remoteSha=got.sha;state.conflict=false;
+   state.uploading=false;updateSyncButtons();
+   goSettingsSync();
+   return false;
+  }
+  return finishUpload(got.sha);
+ }).catch(function(e){
+  state.uploading=false;state.saveFailed=true;
+  if(navigator.onLine===false)state.offline=true;
+  setStatus('上傳失敗（'+e.message+'），本機資料仍保留，可稍後按「上傳資料」重試。');
+  updateSyncButtons();
+  flashUpload(state.offline?'無網路，稍後再試':'上傳失敗，請重試');
+  return false;
+ });
 }
 function goSettingsSync(){
  var menu=document.getElementById('profileMenu');
@@ -4124,7 +4212,7 @@ function fetchRemote(){
  });
 }
 function checkRemote(){
- if(!token||!state.loaded||state.saving||state.manualSyncing||state.pendingChoice)return Promise.resolve(false);
+ if(!token||!state.loaded||state.saving||state.manualSyncing||state.uploading||state.pendingChoice)return Promise.resolve(false);
  if(navigator.onLine===false){state.offline=true;updateSyncButtons();return Promise.resolve(false);}
  return fetchRemote().then(function(got){
   state.offline=false;
@@ -4353,7 +4441,7 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='8cb49b649433';
+var BUILD_STAMP='545ab808f163';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
