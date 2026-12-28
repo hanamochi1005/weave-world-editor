@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="8a665c5e69d8">
+<meta name="wyw-build" content="1f98404a17f4">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5193,6 +5193,20 @@ html body .article-privacy-group input{flex:1 1 auto;min-width:0;width:auto;box-
 #wywNativeDialog .wyw-native-actions{display:flex;gap:10px;margin-top:18px}
 #wywNativeDialog button{flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 #wywNativeDialog #wywNativeOk{border-color:transparent;background:var(--accent,#8a6d4b);color:#fff}
+/* 手機版頂欄路徑可點（造物主 2026-12-28 指定，A、B 都做）：
+   第一段（DATABASE／WORKSPACE 等）只是裝飾、不可點；第二段開始
+   （WORLDS 等列表、名稱、DETAILS）可點跳對應頁面。只在手機版
+   （<=820px）把路徑拆成按鈕，電腦版維持原本純文字。按鈕外觀與
+   原路徑文字一致（無底色無邊框），長名稱只截最後一段、不擠出頂欄。 */
+@media(max-width:820px){
+ .topbar-left{min-width:0;flex:1 1 auto}
+ #crumb{display:inline-flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
+ #crumb .wyw-crumb-first,#crumb .wyw-crumb-sep{flex:0 0 auto}
+ #crumb .wyw-crumb-link{display:inline-block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  background:none;border:none;border-radius:0;box-shadow:none;padding:8px 2px;margin:0;
+  color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}
+ #crumb .wyw-crumb-link:active{color:var(--accent)}
+}
 </style>
 <script id="wyw-native-dialog">
 (function(){
@@ -5266,6 +5280,144 @@ window.wywPromptInternal=function(text,cb){
  showNext();
 };
 window.__wywNativeDialog={queueLength:function(){return queue.length;}};
+})();
+</script>
+<script id="wyw-crumb-nav">
+(function(){
+'use strict';
+// 手機版頂欄路徑可點（造物主 2026-12-28 指定，A、B 都做）：
+// 第一段（DATABASE／WORKSPACE／ARTICLE 等）是裝飾、不可點；
+// 第二段開始可點跳對應頁面——第二段是列表名（WORLDS／BOOKS／
+// CHARACTERS／CP DATABASE 等）且後面還有名稱段時，點了跳回該列表頁；
+// 名稱段（第三段）在 DETAILS 頁點了回角色管理頁；其餘段（目前頁）
+// 點了回到頁面頂部。原程式用 textContent 寫 #crumb，這裡用
+// MutationObserver 監看、拆成按鈕，不改原程式寫法；電腦版不拆、
+// 維持純文字，縮放跨 820px 時自動切換。
+var PAGE_MAP={HOME:'home',OBSERVATORY:'observatory',BOOKS:'books',
+ CHARACTERS:'roles','CP DATABASE':'cpbooks',ORGANIZATIONS:'organizations',
+ WORLDS:'worlds',INSPIRATION:'inspiration',QUOTES:'quotes',GALLERY:'gallery',
+ HANDBOOK:'handbook',PALETTE:'palette',STATS:'stats',SETTINGS:'settings'};
+var LIST_LABEL={home:'迎賓頁',observatory:'源初觀測',books:'藏書篇章列表',
+ roles:'角色織譜列表',cpbooks:'命運交織列表',organizations:'百業織錄列表',
+ worlds:'世界織卷列表',inspiration:'零碎殘篇',quotes:'名句收藏',
+ gallery:'圖片圖庫',handbook:'織寫手冊',palette:'調色工坊',stats:'創作軌跡',
+ settings:'偏好設定'};
+function isViewer(){return !!document.getElementById('wyw-viewer-readonly');}
+function parseCrumb(raw){
+ var text=String(raw||'').trim();
+ if(!text)return [];
+ // 已知前綴先切，名稱裡有「 / 」也不會被拆錯段
+ var known=[['DATABASE','CP DATABASE'],['DATABASE','BOOKS'],
+  ['DATABASE','WORLDS'],['DATABASE','ORGANIZATIONS'],
+  ['WORKSPACE','CHARACTERS'],['PREFERENCES','TRASH']];
+ for(var i=0;i<known.length;i++){
+  var prefix=known[i][0]+' / '+known[i][1];
+  if(text===prefix)return known[i].slice();
+  if(text.indexOf(prefix+' / ')===0){
+   var rest=text.slice(prefix.length+3);
+   // 角色詳細頁：WORKSPACE / CHARACTERS / 名稱 / DETAILS
+   if(known[i][1]==='CHARACTERS'&&rest.length>10&&
+      rest.slice(-10)===' / DETAILS')
+    return [known[i][0],known[i][1],rest.slice(0,-10),'DETAILS'];
+   return [known[i][0],known[i][1],rest];
+  }
+ }
+ // ARTICLE / 標題、WORLD FOLDER / 資料夾名：後段整段是名稱，不再拆
+ var single=['ARTICLE','WORLD FOLDER'];
+ for(var j=0;j<single.length;j++){
+  if(text.indexOf(single[j]+' / ')===0)
+   return [single[j],text.slice(single[j].length+3)];
+ }
+ var parts=text.split(' / ');
+ if(parts.length<=2)return parts;
+ // 其他三段以上：第一段裝飾、第二段已知列表名，其餘併回名稱段
+ return [parts[0],parts[1],parts.slice(2).join(' / ')];
+}
+function scrollTop(){window.scrollTo(0,0);}
+function navigate(index,segments){
+ if(index<=0)return; // 第一段裝飾不可點（根本不做成按鈕，雙保險）
+ if(index===1){
+  var target=PAGE_MAP[segments[1]];
+  // 第二段列表名＋後面有名稱段：跳回列表頁（B 不開放圖庫/調色工坊）
+  if(target&&segments.length>2){
+   if(isViewer()&&(target==='gallery'||target==='palette')){scrollTop();return;}
+   if(typeof window.go==='function'){window.go(target);return;}
+  }
+  scrollTop();return; // 已在該頁：回頂部
+ }
+ if(index===2&&segments.length>3&&segments[3]==='DETAILS'){
+  // DETAILS 頁的名稱段：回角色管理頁
+  if(typeof window.renderRole==='function'){window.renderRole();scrollTop();return;}
+ }
+ scrollTop(); // 名稱段／DETAILS 段是目前頁：回頂部
+}
+var rendering=false;
+function enhance(){
+ var crumb=document.getElementById('crumb');
+ if(!crumb||rendering)return;
+ var mobile=window.matchMedia&&window.matchMedia('(max-width:820px)').matches;
+ var raw=crumb.textContent||'';
+ if(!mobile){
+  // 電腦版維持純文字：若先前手機版拆過，還原成原本文字
+  if(crumb.querySelector('.wyw-crumb-link')){
+   rendering=true;crumb.textContent=raw;rendering=false;
+  }
+  return;
+ }
+ if(crumb.dataset.wywCrumbRaw===raw&&crumb.querySelector('.wyw-crumb-link'))return;
+ var segments=parseCrumb(raw);
+ if(segments.length<2)return;
+ rendering=true;
+ crumb.dataset.wywCrumbRaw=raw;
+ crumb.textContent='';
+ segments.forEach(function(segment,index){
+  if(index>0){
+   var sep=document.createElement('span');
+   sep.className='wyw-crumb-sep';sep.textContent=' / ';
+   crumb.appendChild(sep);
+  }
+  if(index===0){
+   var first=document.createElement('span');
+   first.className='wyw-crumb-first';first.textContent=segment;
+   crumb.appendChild(first);return;
+  }
+  var btn=document.createElement('button');
+  btn.type='button';btn.className='wyw-crumb-link';
+  btn.textContent=segment;
+  btn.dataset.wywCrumbIndex=String(index);
+  var target=index===1?PAGE_MAP[segment]:null;
+  if(target&&segments.length>2){
+   // data-page 讓文章未保存守衛也攔得住路徑跳頁（比照側邊欄菜單）
+   btn.setAttribute('data-page',target);
+   btn.setAttribute('aria-label','前往'+(LIST_LABEL[target]||segment));
+  }else if(index===2&&segments.length>3&&segments[3]==='DETAILS'){
+   btn.setAttribute('aria-label','前往'+segment+'角色管理頁');
+  }else{
+   btn.setAttribute('aria-current','page');
+   btn.setAttribute('aria-label',segment+'（目前頁面，點按回到頂部）');
+  }
+  btn.addEventListener('click',function(){navigate(index,segments);});
+  crumb.appendChild(btn);
+ });
+ rendering=false;
+}
+function start(){
+ enhance();
+ var crumb=document.getElementById('crumb');
+ if(crumb&&window.MutationObserver){
+  new MutationObserver(function(){enhance();})
+   .observe(crumb,{childList:true,characterData:true,subtree:true});
+ }
+ if(window.matchMedia){
+  var mq=window.matchMedia('(max-width:820px)');
+  if(mq.addEventListener)mq.addEventListener('change',enhance);
+  else if(mq.addListener)mq.addListener(enhance);
+ }
+ window.addEventListener('resize',enhance);
+}
+window.__wywCrumbNav={parse:parseCrumb,navigate:navigate,enhance:enhance};
+if(document.readyState==='loading')
+ document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
 <script id="wyw-admin-last-updated">
@@ -5473,7 +5625,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='8a665c5e69d8';
+var BUILD_STAMP='1f98404a17f4';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
