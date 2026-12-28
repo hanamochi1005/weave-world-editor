@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b888755fa694">
+<meta name="wyw-build" content="8a665c5e69d8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3795,21 +3795,395 @@ if(lsGet(THEME_KEY)==null){
  if(seedDb&&seedDb.settings&&seedDb.settings.theme!==undefined)
   lsSet(THEME_KEY,validTheme(seedDb.settings.theme));
 }
-// 字體資料只存這台裝置本機、不進同步資料（造物主 2026-12-28 指定）：
-// 字體檔本來就在各裝置 IndexedDB，字體清單（customFonts）與目前選用
-// （activeFontId）也改存本機鍵，兩台裝置字體不一樣不會互相覆蓋；
-// 私人/公開同步資料都不帶字體設定。
-var FONT_KEY='wyw_editor_font_v1';
+// 字體同步（造物主 2026-12-28 同意安排）：上傳的字體檔存私人倉庫
+// fonts/ 資料夾、字體清單存 fonts/index.json，有 GitHub 同步（權杖）時
+// 兩台 A 裝置共用同一份字體清單；選用字體時本機 IndexedDB 沒有就自動
+// 從私人倉庫下載存進 IndexedDB 再套用，已有就直接用，不用按下載按鈕；
+// 刪除字體同步刪除私人倉庫的字體檔與清單項目。目前選用（activeFontId）
+// 仍只存這台裝置本機，各裝置可選不同字體。B 不做字體同步，字體清單與
+// 字體檔都不進公開資料（stripFont／PUBLIC_SETTINGS_KEYS 都不帶字體）。
+var FONT_KEY='wyw_editor_font_v1',FONT_SYNC_KEY='wyw_editor_font_sync_v1';
+var FONT_INDEX_PATH='fonts/index.json';
+var fontSyncing=false,fontSyncTimer=null,fontEnsureWantedId='';
 function localFont(){
  try{var f=JSON.parse(lsGet(FONT_KEY)||'null');
   if(f&&typeof f==='object')return {activeFontId:String(f.activeFontId||''),
    customFonts:Array.isArray(f.customFonts)?f.customFonts:[]};}catch(e){}
  return {activeFontId:'',customFonts:[]};
 }
+function fontSyncState(){
+ try{var f=JSON.parse(lsGet(FONT_SYNC_KEY)||'null');
+  if(f&&typeof f==='object')return {
+   knownIds:Array.isArray(f.knownIds)?f.knownIds.map(String):[],
+   pendingUploadIds:Array.isArray(f.pendingUploadIds)?f.pendingUploadIds.map(String):[],
+   pendingDeleteIds:Array.isArray(f.pendingDeleteIds)?f.pendingDeleteIds.map(String):[],
+   cleanupIds:Array.isArray(f.cleanupIds)?f.cleanupIds.map(String):[],
+   indexSha:f.indexSha||null,initialized:!!f.initialized};}catch(e){}
+ return {knownIds:[],pendingUploadIds:[],pendingDeleteIds:[],cleanupIds:[],
+  indexSha:null,initialized:false};
+}
+function writeFontSyncState(st){lsSet(FONT_SYNC_KEY,JSON.stringify(st));}
+function fontExtOf(meta){
+ var ext=String((meta&&meta.ext)||'').toLowerCase().replace(/^\./,'');
+ if(!ext){var m=/\.([^.]+)$/.exec(String((meta&&meta.fileName)||''));
+  ext=m?m[1].toLowerCase():'';}
+ return ['woff2','woff','ttf','otf'].indexOf(ext)>=0?ext:'ttf';
+}
+function fontPathFor(meta){
+ var path=String((meta&&meta.path)||'');
+ if(/^fonts\/[A-Za-z0-9._-]+$/.test(path))return path;
+ var safeId=String((meta&&meta.id)||'font').replace(/[^A-Za-z0-9_-]/g,'_');
+ return 'fonts/'+safeId+'.'+fontExtOf(meta);
+}
+function sanitizeFontMeta(meta){
+ if(!meta||!meta.id)return null;
+ var out={id:String(meta.id),title:String(meta.title||meta.fileName||meta.id),
+  fileName:String(meta.fileName||meta.id),ext:fontExtOf(meta)};
+ out.path=fontPathFor(Object.assign({},meta,out));
+ if(meta.size)out.size=Number(meta.size)||0;
+ if(meta.sha)out.sha=String(meta.sha);
+ if(meta.updatedAt)out.updatedAt=String(meta.updatedAt);
+ return out;
+}
+function sanitizeFontList(list){
+ var seen={},out=[];
+ (Array.isArray(list)?list:[]).forEach(function(m){
+  var clean=sanitizeFontMeta(m);
+  if(clean&&!seen[clean.id]){seen[clean.id]=1;out.push(clean);}
+ });
+ return out;
+}
+// 開啟 A 時（App 初始化前）合併私人倉庫字體清單與本機清單：
+// - 私人倉庫有的字體進清單（另一台裝置上傳的，這台選用時自動下載字體檔）
+// - 本機有、私人倉庫沒有、且不是已知同步過的：視為這台新上傳/舊本機字體，
+//   排入上傳，不會被清掉
+// - 已知同步過但私人倉庫已沒有：另一台裝置刪除了，本機清單跟著移除
+// - 本機已刪除待同步的：不被私人倉庫清單復活，排入刪除
+function mergeFontLists(localFonts,remoteFonts,st){
+ var local=sanitizeFontList(localFonts),remote=sanitizeFontList(remoteFonts);
+ var localById={},remoteById={};
+ local.forEach(function(m){localById[m.id]=m;});
+ remote.forEach(function(m){remoteById[m.id]=m;});
+ var pendingUpload={},pendingDelete={},known={};
+ st.pendingUploadIds.forEach(function(id){pendingUpload[id]=1;});
+ st.pendingDeleteIds.forEach(function(id){pendingDelete[id]=1;});
+ st.knownIds.forEach(function(id){known[id]=1;});
+ var fonts=[],cleanupIds=st.cleanupIds.slice();
+ remote.forEach(function(m){
+  if(pendingDelete[m.id])return;
+  // 本機待上傳的標題等修改以本機為準，其餘以私人倉庫清單為準
+  fonts.push(pendingUpload[m.id]&&localById[m.id]?localById[m.id]:m);
+ });
+ local.forEach(function(m){
+  if(remoteById[m.id]||pendingDelete[m.id])return;
+  if(st.initialized&&known[m.id]&&!pendingUpload[m.id]){
+   if(cleanupIds.indexOf(m.id)<0)cleanupIds.push(m.id);
+   return;
+  }
+  fonts.push(m);pendingUpload[m.id]=1;
+ });
+ return {fonts:fonts,
+  pendingUploadIds:Object.keys(pendingUpload).filter(function(id){
+   return fonts.some(function(m){return m.id===id;});}),
+  pendingDeleteIds:Object.keys(pendingDelete),
+  cleanupIds:cleanupIds,
+  knownIds:remote.map(function(m){return m.id;})};
+}
 function captureLocalFont(db){
- if(db&&db.settings&&(db.settings.activeFontId!==undefined||db.settings.customFonts!==undefined))
-  lsSet(FONT_KEY,JSON.stringify({activeFontId:String(db.settings.activeFontId||''),
-   customFonts:Array.isArray(db.settings.customFonts)?db.settings.customFonts:[]}));
+ if(!db||!db.settings||(db.settings.activeFontId===undefined&&db.settings.customFonts===undefined))return;
+ var prev=localFont();
+ var next={activeFontId:String(db.settings.activeFontId||''),
+  customFonts:sanitizeFontList(db.settings.customFonts)};
+ var prevById={},nextById={};
+ prev.customFonts.forEach(function(m){prevById[m.id]=m;});
+ next.customFonts.forEach(function(m){nextById[m.id]=m;});
+ var st=fontSyncState(),changed=false;
+ Object.keys(prevById).forEach(function(id){
+  if(!nextById[id]){
+   // 本機刪除字體：排入同步刪除私人倉庫字體檔與清單項目
+   if(st.pendingDeleteIds.indexOf(id)<0)st.pendingDeleteIds.push(id);
+   st.pendingUploadIds=st.pendingUploadIds.filter(function(x){return x!==id;});
+   changed=true;
+  }
+ });
+ next.customFonts.forEach(function(m){
+  var before=prevById[m.id];
+  if(!before||before.title!==m.title||before.fileName!==m.fileName||before.ext!==m.ext){
+   // 新增字體或改標題：排入上傳字體檔（改標題只更新清單）與清單
+   if(st.pendingUploadIds.indexOf(m.id)<0)st.pendingUploadIds.push(m.id);
+   st.pendingDeleteIds=st.pendingDeleteIds.filter(function(x){return x!==m.id;});
+   changed=true;
+  }
+ });
+ lsSet(FONT_KEY,JSON.stringify(next));
+ if(changed){writeFontSyncState(st);scheduleFontSync();}
+}
+function scheduleFontSync(){
+ clearTimeout(fontSyncTimer);
+ fontSyncTimer=setTimeout(function(){processFontSync();},400);
+}
+// 字體檔本機保存區與原程式共用同一個 IndexedDB（wyw_user_fonts_v1/fonts）
+function fontIdb(mode,fontId,blob){
+ return new Promise(function(resolve,reject){
+  if(!window.indexedDB){reject(new Error('此瀏覽器不支援字體檔案保存'));return;}
+  var open=indexedDB.open('wyw_user_fonts_v1',1);
+  open.onupgradeneeded=function(){
+   if(!open.result.objectStoreNames.contains('fonts'))open.result.createObjectStore('fonts');};
+  open.onerror=function(){reject(open.error||new Error('無法開啟字體保存區'));};
+  open.onsuccess=function(){
+   var dbx=open.result;
+   var tx=dbx.transaction('fonts',mode==='get'?'readonly':'readwrite');
+   var store=tx.objectStore('fonts'),req;
+   if(mode==='put')req=store.put(blob,fontId);
+   else if(mode==='delete')req=store.delete(fontId);
+   else req=store.get(fontId);
+   req.onsuccess=function(){resolve(req.result||null);};
+   req.onerror=function(){reject(req.error||new Error('字體檔案操作失敗'));};
+   tx.oncomplete=function(){dbx.close();};
+   tx.onerror=function(){dbx.close();reject(tx.error||new Error('字體檔案操作失敗'));};
+  };
+ });
+}
+function blobToB64(blob){
+ return blob.arrayBuffer().then(function(buf){
+  var bytes=new Uint8Array(buf),bin='',chunk=0x8000;
+  for(var i=0;i<bytes.length;i+=chunk)
+   bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+chunk));
+  return btoa(bin);
+ });
+}
+function fontApiJson(method,path,body){
+ return fetch(apiUrl(DATA_REPO,path)+(method==='GET'?'?t='+Date.now():''),{
+  method:method,
+  headers:Object.assign({'Content-Type':'application/json'},headers()),
+  body:body?JSON.stringify(body):undefined
+ }).then(function(r){
+  return r.json().catch(function(){return{};}).then(function(j){
+   return {status:r.status,json:j};});
+ });
+}
+function fetchFontIndex(){
+ return fontApiJson('GET',FONT_INDEX_PATH).then(function(res){
+  if(res.status===404)return {sha:null,fonts:[]};
+  if(res.status<200||res.status>=300)throw new Error('GitHub 回覆 '+res.status);
+  var data=parseDb(b64decodeUtf8(res.json.content))||{};
+  return {sha:res.json.sha,fonts:sanitizeFontList(data.fonts)};
+ });
+}
+function fetchFontFileSha(path){
+ return fontApiJson('GET',path).then(function(res){
+  if(res.status===404)return null;
+  if(res.status<200||res.status>=300)throw new Error('GitHub 回覆 '+res.status);
+  return res.json.sha||null;
+ });
+}
+// 處理待上傳/待刪除字體：字體檔與清單都寫私人倉庫 fonts/，不進 B。
+// 沒有權杖或離線時保留待處理清單，連接/恢復網路後自動再處理。
+function processFontSync(retry){
+ if(fontSyncing)return Promise.resolve(false);
+ var st0=fontSyncState();
+ if(st0.cleanupIds.length){
+  // 另一台裝置已刪除的字體：本機字體檔一併清掉，不需要網路
+  var cleanupChain=Promise.resolve();
+  st0.cleanupIds.forEach(function(id){
+   cleanupChain=cleanupChain.then(function(){
+    return fontIdb('delete',id).catch(function(){});});});
+  return cleanupChain.then(function(){
+   var nowSt=fontSyncState();nowSt.cleanupIds=[];writeFontSyncState(nowSt);
+   return processFontSync(retry);
+  });
+ }
+ if(!token||navigator.onLine===false)return Promise.resolve(false);
+ var st=fontSyncState();
+ if(!st.pendingUploadIds.length&&!st.pendingDeleteIds.length)
+  return Promise.resolve(true);
+ fontSyncing=true;
+ var local=localFont(),localById={};
+ local.customFonts.forEach(function(m){localById[m.id]=m;});
+ var failedIds=[];
+ return fetchFontIndex().then(function(remote){
+  var remoteById={};
+  remote.fonts.forEach(function(m){remoteById[m.id]=m;});
+  var chain=Promise.resolve();
+  // 刪除：先刪字體檔，稍後更新清單一併移除項目
+  st.pendingDeleteIds.forEach(function(id){
+   chain=chain.then(function(){
+    var entry=remoteById[id];
+    var path=entry?fontPathFor(entry):null;
+    if(!path)return;
+    var shaPromise=entry.sha?Promise.resolve(entry.sha):fetchFontFileSha(path);
+    return shaPromise.then(function(sha){
+     if(!sha)return;
+     return fontApiJson('DELETE',path,
+      {message:'WEAVE WORLD 刪除同步字體',sha:sha}).then(function(res){
+       if(res.status===404)return;
+       if(res.status<200||res.status>=300)throw new Error('GitHub 回覆 '+res.status);
+      });
+    });
+   });
+  });
+  // 上傳：本機有字體檔就上傳到 fonts/；只改標題時私人倉庫已有字體檔，
+  // 不重傳檔案、只更新清單
+  var uploaded={};
+  st.pendingUploadIds.forEach(function(id){
+   chain=chain.then(function(){
+    var meta=localById[id];
+    if(!meta)return;
+    var entry=remoteById[id];
+    var needBinary=!entry||entry.fileName!==meta.fileName||entry.ext!==meta.ext||!entry.sha;
+    if(!needBinary){
+     uploaded[id]=Object.assign({},meta,{path:fontPathFor(entry),
+      size:entry.size,sha:entry.sha});
+     return;
+    }
+    return fontIdb('get',id).then(function(blob){
+     if(!blob){
+      if(entry){uploaded[id]=Object.assign({},meta,
+       {path:fontPathFor(entry),size:entry.size,sha:entry.sha});return;}
+      failedIds.push(id);return;
+     }
+     return blobToB64(blob).then(function(content){
+      var path=fontPathFor(meta);
+      var shaPromise=entry?(entry.sha?Promise.resolve(entry.sha):fetchFontFileSha(path))
+       :fetchFontFileSha(path);
+      return shaPromise.then(function(sha){
+       var body={message:'WEAVE WORLD 同步字體檔',content:content};
+       if(sha)body.sha=sha;
+       return fontApiJson('PUT',path,body).then(function(res){
+        if(res.status<200||res.status>=300)throw new Error('GitHub 回覆 '+res.status);
+        uploaded[id]=Object.assign({},meta,{path:path,size:blob.size,
+         sha:res.json&&res.json.content&&res.json.content.sha,
+         updatedAt:new Date().toISOString()});
+       });
+      });
+     });
+    });
+   });
+  });
+  return chain.then(function(){
+   var deleteSet={};
+   st.pendingDeleteIds.forEach(function(id){deleteSet[id]=1;});
+   var newList=[];
+   remote.fonts.forEach(function(m){
+    if(deleteSet[m.id])return;
+    newList.push(uploaded[m.id]||m);
+   });
+   Object.keys(uploaded).forEach(function(id){
+    if(!remoteById[id]&&!deleteSet[id])newList.push(uploaded[id]);
+   });
+   var indexText=JSON.stringify({version:1,fonts:newList},null,2)+'\n';
+   var remoteText=JSON.stringify({version:1,fonts:remote.fonts},null,2)+'\n';
+   var putIndex=(indexText!==remoteText||!remote.sha)
+    ?fontApiJson('PUT',FONT_INDEX_PATH,Object.assign(
+      {message:'WEAVE WORLD 同步字體清單',content:b64encodeUtf8(indexText)},
+      remote.sha?{sha:remote.sha}:{})).then(function(res){
+       if(res.status<200||res.status>=300){
+        var err=new Error('GitHub 回覆 '+res.status);err.status=res.status;throw err;}
+       return res.json&&res.json.content&&res.json.content.sha;
+      })
+    :Promise.resolve(remote.sha);
+   return putIndex.then(function(indexSha){
+    // 本機清單只更新已存在項目的路徑/大小/版本，不把另一台裝置新加的
+    // 字體直接塞進已開啟頁面的清單（App 記憶體裡還是舊清單，下次開啟
+    // A 時啟動合併才加入，避免下一次保存被誤判成刪除）
+    var nowLocal=localFont();
+    nowLocal.customFonts=nowLocal.customFonts.map(function(m){
+     return uploaded[m.id]?Object.assign({},m,uploaded[m.id]):m;});
+    lsSet(FONT_KEY,JSON.stringify(nowLocal));
+    var nowSt=fontSyncState();
+    nowSt.pendingUploadIds=nowSt.pendingUploadIds.filter(function(id){
+     return failedIds.indexOf(id)>=0||!uploaded[id]&&!!localById[id]
+      &&st.pendingUploadIds.indexOf(id)>=0;});
+    nowSt.pendingDeleteIds=nowSt.pendingDeleteIds.filter(function(id){
+     return st.pendingDeleteIds.indexOf(id)<0;});
+    nowSt.knownIds=newList.map(function(m){return m.id;});
+    nowSt.indexSha=indexSha||remote.sha;
+    nowSt.initialized=true;
+    writeFontSyncState(nowSt);
+    fontSyncing=false;
+    if(failedIds.length)
+     setStatus('有字體在本機找不到字體檔，尚未同步到私人倉庫；其他字體已同步。');
+    else if(st.pendingUploadIds.length||st.pendingDeleteIds.length)
+     setStatus('字體已同步到私人倉庫 fonts 資料夾，另一台裝置開啟 A 就能選用。');
+    if(nowSt.pendingUploadIds.length||nowSt.pendingDeleteIds.length)scheduleFontSync();
+    return !failedIds.length;
+   });
+  });
+ }).catch(function(e){
+  fontSyncing=false;
+  if((e.status===409||e.status===422)&&!retry)return processFontSync(true);
+  if(navigator.onLine===false)state.offline=true;
+  setStatus('字體同步失敗（'+e.message+'），本機字體仍保留，稍後會自動重試。');
+  updateSyncButtons();
+  return false;
+ });
+}
+// 選用字體時本機沒有字體檔：自動從私人倉庫 fonts/ 下載、存進
+// IndexedDB 後回傳給原程式套用；已有字體檔直接用本機的，不重複下載。
+// 只下載目前選用的字體，不把清單裡全部字體一次抓下來。
+function ensureFontDownload(item){
+ if(!item||!item.id||!token)return Promise.resolve(null);
+ if(String(item.id)!==localFont().activeFontId&&String(item.id)!==fontEnsureWantedId)
+  return Promise.resolve(null);
+ return fontIdb('get',item.id).then(function(blob){
+  if(blob)return blob;
+  var path=fontPathFor(item);
+  setStatus('正在從私人倉庫下載字體「'+(item.title||item.fileName||item.id)+'」，下載後會存在這台裝置…');
+  return fetch(apiUrl(DATA_REPO,path)+'?t='+Date.now(),{headers:{
+   'Authorization':'Bearer '+token,
+   'Accept':'application/vnd.github.raw+json',
+   'X-GitHub-Api-Version':'2022-11-28'}}).then(function(r){
+   if(r.status===404)throw new Error('私人倉庫找不到這個字體檔');
+   if(!r.ok)throw new Error('GitHub 回覆 '+r.status);
+   return r.blob();
+  }).then(function(raw){
+   var mime={'woff2':'font/woff2','woff':'font/woff','ttf':'font/ttf',
+    'otf':'font/otf'}[fontExtOf(item)]||'application/octet-stream';
+   var fontBlob=new Blob([raw],{type:mime});
+   return fontIdb('put',item.id,fontBlob).then(function(){
+    setStatus('字體已下載並存在這台裝置，之後開啟直接使用。');
+    return fontBlob;
+   });
+  });
+ }).catch(function(e){
+  setStatus('字體下載失敗（'+e.message+'），先用系統預設字體；確認網路與權杖後重新選用即可。');
+  return null;
+ });
+}
+window.__wywFontSyncEnsure=ensureFontDownload;
+document.addEventListener('change',function(e){
+ var t=e.target;
+ if(t&&(t.id==='userFontSelect'||t.id==='quickSiteFont'))
+  fontEnsureWantedId=String(t.value||'');
+},true);
+// 開啟 A 時先合併私人倉庫字體清單（App 初始化前），清單同步才看得到
+// 另一台裝置上傳的字體；合併失敗保留本機清單，不擋開啟
+function initialFontSyncMerge(){
+ if(!token)return;
+ try{
+  var got=syncGet(DATA_REPO,FONT_INDEX_PATH);
+  var st=fontSyncState(),local=localFont();
+  if(!got){
+   // 私人倉庫還沒有字體清單：本機既有字體排入上傳，建立 fonts/ 清單
+   local.customFonts.forEach(function(m){
+    if(st.pendingUploadIds.indexOf(m.id)<0)st.pendingUploadIds.push(m.id);});
+   writeFontSyncState(st);
+   return;
+  }
+  var data=parseDb(got.text)||{};
+  var merged=mergeFontLists(local.customFonts,data.fonts,st);
+  var ids={};merged.fonts.forEach(function(m){ids[m.id]=1;});
+  lsSet(FONT_KEY,JSON.stringify({
+   activeFontId:ids[local.activeFontId]?local.activeFontId:'',
+   customFonts:merged.fonts}));
+  st.pendingUploadIds=merged.pendingUploadIds;
+  st.pendingDeleteIds=merged.pendingDeleteIds;
+  st.cleanupIds=merged.cleanupIds;
+  st.knownIds=merged.knownIds;
+  st.indexSha=got.sha;
+  st.initialized=true;
+  writeFontSyncState(st);
+ }catch(e){}
 }
 function stripFont(db){
  if(db&&db.settings){delete db.settings.activeFontId;delete db.settings.customFonts;}
@@ -3820,8 +4194,8 @@ function applyLocalFont(db){
   var f=localFont();db.settings.activeFontId=f.activeFontId;db.settings.customFonts=f.customFonts;}
  return db;
 }
-// 首次升級遷移：本機還沒有字體鍵時，沿用這台裝置目前資料裡的字體清單與選用，
-// 之後只讀本機鍵；新裝置沒選過字體就用系統預設，不繼承同步資料的字體
+// 首次升級遷移：本機還沒有字體鍵時，沿用這台裝置目前資料裡的字體清單與選用；
+// 之後清單與私人倉庫 fonts/index.json 合併同步，選用仍只存本機
 if(lsGet(FONT_KEY)==null){
  var fontSeedDb=parseDb(lsGet(KEY))||parseDb(lsGet(APP_KEY));
  if(fontSeedDb&&fontSeedDb.settings)
@@ -4082,7 +4456,7 @@ function saveNow(){
  if(state.conflict){setStatus('私人倉庫資料已被其他裝置更新，保存已停下。請重新整理頁面載入最新資料後再編輯。');return Promise.resolve(false);}
  if(state.saving){state.pending=true;return Promise.resolve(false);}
  var text=lsGet(KEY);if(!text)return Promise.resolve(false);
- // 主題與字體只存本機：上傳私人倉庫與同步 B 之前先拿掉，不跟著同步跑
+ // 主題只存本機、字體清單另同步到私人倉庫 fonts/：data.json 與 B 都不帶字體設定
  var textDb=parseDb(text);if(textDb)text=JSON.stringify(stripFont(stripTheme(textDb)));
  if(looksLikePublicDb(parseDb(text))){
   // 本機被 B 公開版蓋過的形狀：絕不存回私人倉庫，改重新載入私人完整資料
@@ -4300,7 +4674,8 @@ function syncViewer(text){
 }
 window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile,
  readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,captureReadingOnWrite:captureReadingOnWrite,mergeOtherReadingGroup:mergeOtherReadingGroup,mergeCurrentReadingGroup:mergeCurrentReadingGroup,normalizedReadingGroups:normalizedReadingGroups,
- validTheme:validTheme,localTheme:localTheme,stripTheme:stripTheme,applyLocalTheme:applyLocalTheme,localFont:localFont,stripFont:stripFont,applyLocalFont:applyLocalFont};
+ validTheme:validTheme,localTheme:localTheme,stripTheme:stripTheme,applyLocalTheme:applyLocalTheme,localFont:localFont,stripFont:stripFont,applyLocalFont:applyLocalFont,
+ fontPathFor:fontPathFor,sanitizeFontList:sanitizeFontList,mergeFontLists:mergeFontLists,fontSyncState:fontSyncState,processFontSync:processFontSync,ensureFontDownload:ensureFontDownload,initialFontSyncMerge:initialFontSyncMerge};
 
 // ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
 var hashCacheText=null,hashCacheVal=null;
@@ -4317,10 +4692,13 @@ function localDirty(){
 }
 function syncButtonState(){
  if(state.offline||navigator.onLine===false)return 'offline';
- if(state.saving||state.manualSyncing||state.uploading)return 'syncing';
+ if(state.saving||state.manualSyncing||state.uploading||fontSyncing)return 'syncing';
  if(!token)return 'unsynced';
  if(state.pendingChoice||state.conflict||state.loadError||!state.loaded)return 'unsynced';
  if(state.remoteChanged||state.saveFailed||state.viewerFailed)return 'unsynced';
+ if(state.fontRemoteChanged)return 'unsynced';
+ var fontSt=fontSyncState();
+ if(fontSt.pendingUploadIds.length||fontSt.pendingDeleteIds.length)return 'unsynced';
  if(localDirty())return 'unsynced';
  return 'synced';
 }
@@ -4503,8 +4881,23 @@ function checkRemote(){
   }else if(got&&got.sha===state.dataSha&&state.remoteChanged){
    state.remoteChanged=false;state.remoteSha=null;
   }
-  updateSyncButtons();
-  return state.remoteChanged;
+  // 字體清單在另一台裝置有更新：先標記，不直接塞進已開啟頁面的清單
+  // （App 記憶體還是舊清單，直接合併會在下次保存被誤判成刪除）；
+  // 按「點擊同步」重新載入時，啟動合併才把新清單帶進來
+  return fontApiJson('GET',FONT_INDEX_PATH).then(function(res){
+   var remoteSha=res.status===404?null:(res.json&&res.json.sha);
+   var fontSt=fontSyncState();
+   if(remoteSha!==fontSt.indexSha&&!fontSt.pendingUploadIds.length
+    &&!fontSt.pendingDeleteIds.length&&!fontSyncing){
+    if(!state.fontRemoteChanged)
+     setStatus('私人倉庫的字體清單有更新。請按「點擊同步」重新載入後選用。');
+    state.fontRemoteChanged=true;
+   }else if(remoteSha===fontSt.indexSha){
+    state.fontRemoteChanged=false;
+   }
+   updateSyncButtons();
+   return state.remoteChanged||state.fontRemoteChanged;
+  }).catch(function(){updateSyncButtons();return state.remoteChanged;});
  }).catch(function(){
   if(navigator.onLine===false){state.offline=true;updateSyncButtons();}
   return false;
@@ -4515,6 +4908,16 @@ function manualSync(){
  if(st!=='unsynced')return Promise.resolve(false);
  if(!token||state.pendingChoice){goSettingsSync();return Promise.resolve(false);}
  clearTimeout(saveTimer);
+ var fontSt=fontSyncState();
+ if(fontSt.pendingUploadIds.length||fontSt.pendingDeleteIds.length){
+  setStatus('正在同步字體到私人倉庫…');
+  return processFontSync().then(function(){updateSyncButtons();return true;});
+ }
+ if(state.fontRemoteChanged&&!localDirty()){
+  setStatus('字體清單有更新，重新載入中…');
+  location.reload();
+  return Promise.resolve(true);
+ }
  state.manualSyncing=true;updateSyncButtons();setStatus('正在確認私人倉庫最新狀態…');
  return fetchRemote().then(function(got){
   state.offline=false;
@@ -4583,7 +4986,7 @@ function manualSync(){
 }
 window.addEventListener('offline',function(){state.offline=true;updateSyncButtons();});
 window.addEventListener('online',function(){
- state.offline=false;updateSyncButtons();
+ state.offline=false;updateSyncButtons();processFontSync();
  // 網路恢復自動同步：離線編輯/保存失敗/離線開啟未載入，都自動確認並同步
  if(token&&!state.pendingChoice&&(!state.loaded||state.saveFailed||state.viewerFailed||localDirty()))manualSync();
  else checkRemote();
@@ -4610,6 +5013,9 @@ function syncSectionHTML(){
  +'<h3>全部同步到 B</h3><p class="wyw-note">內容會全部同步到 B 公開瀏覽網站，不用選擇分類，也不用手動發布。'
  +'在 A 編輯保存後，會自動先寫入私人倉庫，再自動更新 B：藏書篇章、命運交織、角色織譜、百業織錄、世界織卷、零碎殘篇、名句收藏全部同步。'
  +'個人資料、主頁詩句、圖片圖庫、調色工坊依 B 的顯示規則，不會進公開資料。</p>'
+ +'<p class="wyw-note">上傳的字體檔會同步到私人倉庫的 fonts 資料夾，字體清單也一起同步，'
+ +'兩台裝置開啟 A 都能選用同一份字體；選用時這台裝置還沒有字體檔會自動下載並存在這台裝置，'
+ +'之後直接使用。刪除字體也會同步刪除。字體不進 B 公開資料，B 的字體仍只存該裝置。</p>'
  +'<p class="wyw-note">更新網站程式不會刪除資料，資料存在私人倉庫與這台裝置。</p>';
 }
 function wireSyncSection(){
@@ -4680,6 +5086,9 @@ function restoreSyncView(clearMarker){
 }
 function ensureSyncSection(){
  ensureSyncButtons();
+ var fontNote=document.querySelector('#settings-fonts small.muted');
+ if(fontNote&&fontNote.textContent.indexOf('字體檔保存在此瀏覽器')>=0)
+  fontNote.textContent='支援 WOFF2、WOFF、TTF、OTF。有 GitHub 同步時，字體檔與清單會同步到私人倉庫 fonts 資料夾，另一台裝置選用時自動下載。';
  if(state.loaded&&state.initialText==null)state.initialText=lsGet(KEY);
  var nav=document.querySelector('.settings-index-v4');
  var systemSec=document.getElementById('settings-system');
@@ -4726,8 +5135,10 @@ function startSyncSection(){
   },200);
  }
 }
+initialFontSyncMerge();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startSyncSection);else startSyncSection();
 if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
+setTimeout(function(){processFontSync();},1200);
 })();
 </script>
 
@@ -5062,7 +5473,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='b888755fa694';
+var BUILD_STAMP='8a665c5e69d8';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -5395,7 +5806,7 @@ const USER_FONT_DB='wyw_user_fonts_v1';
 const userFontFaces=new Map(),userFontUrls=new Map();
 function userFontStore(mode,fontId,blob){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('此瀏覽器不支援字體檔案保存。'));return}const open=indexedDB.open(USER_FONT_DB,1);open.onupgradeneeded=()=>{if(!open.result.objectStoreNames.contains('fonts'))open.result.createObjectStore('fonts')};open.onerror=()=>reject(open.error||new Error('無法開啟字體保存區'));open.onsuccess=()=>{const dbx=open.result,tx=dbx.transaction('fonts',mode==='get'?'readonly':'readwrite'),store=tx.objectStore('fonts');let req;if(mode==='put')req=store.put(blob,fontId);else if(mode==='delete')req=store.delete(fontId);else req=store.get(fontId);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('字體檔案操作失敗'));tx.oncomplete=()=>dbx.close();tx.onerror=()=>{dbx.close();reject(tx.error||new Error('字體檔案操作失敗'))}}})}
 function fontFamilyFor(idValue){return 'WYWSavedFont_'+String(idValue||'').replace(/[^a-zA-Z0-9_]/g,'_')}
-async function activateUserFont(){const fonts=db.settings.customFonts||[];for(const item of fonts){if(userFontFaces.has(item.id))continue;try{const blob=await userFontStore('get',item.id);if(!blob)continue;const url=URL.createObjectURL(blob),face=new FontFace(fontFamilyFor(item.id),`url("${url}")`);await face.load();document.fonts.add(face);userFontFaces.set(item.id,face);userFontUrls.set(item.id,url)}catch(error){console.warn('字體載入失敗：',item.fileName,error)}}const selected=fonts.find(x=>x.id===db.settings.activeFontId);document.documentElement.classList.toggle('wyw-has-custom-font',!!(selected&&userFontFaces.has(selected.id)));document.documentElement.style.setProperty('--site-font-family',selected&&userFontFaces.has(selected.id)?`"${fontFamilyFor(selected.id)}", Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif`:'Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif')}
+async function activateUserFont(){const fonts=db.settings.customFonts||[];for(const item of fonts){if(userFontFaces.has(item.id))continue;try{let blob=await userFontStore('get',item.id);if(!blob&&window.__wywFontSyncEnsure)blob=await window.__wywFontSyncEnsure(item);if(!blob)continue;const url=URL.createObjectURL(blob),face=new FontFace(fontFamilyFor(item.id),`url("${url}")`);await face.load();document.fonts.add(face);userFontFaces.set(item.id,face);userFontUrls.set(item.id,url)}catch(error){console.warn('字體載入失敗：',item.fileName,error)}}const selected=fonts.find(x=>x.id===db.settings.activeFontId);document.documentElement.classList.toggle('wyw-has-custom-font',!!(selected&&userFontFaces.has(selected.id)));document.documentElement.style.setProperty('--site-font-family',selected&&userFontFaces.has(selected.id)?`"${fontFamilyFor(selected.id)}", Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif`:'Inter, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif')}
 async function removeBuiltinFont(){try{const fonts=db.settings.customFonts||[];const i=fonts.findIndex(f=>f.id==='builtinJfHuninn');if(i>=0){fonts.splice(i,1);if(db.settings.activeFontId==='builtinJfHuninn')db.settings.activeFontId='';persist()}try{await userFontStore('delete','builtinJfHuninn')}catch(e){}localStorage.removeItem('wyw_builtin_font_jf_huninn_v1')}catch(e){console.warn('內建字體移除失敗',e)}}
 let wywAppliedUiScale=1,wywUiScaleObserver=null;
 const wywUiTextExclusion='.preview,.preview *,#source,.editor-body textarea';
