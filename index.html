@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="93af76851c51">
+<meta name="wyw-build" content="c38380c7941e">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4853,6 +4853,12 @@ function restore(){
  var before=null;
  try{before=JSON.stringify(history.state||null);}catch(e){}
  try{window.restoreHistoryState(st);}catch(e){return false;}
+ // 還原的不是迎賓頁（normalizedState 已擋 home）：原程式只有 render()
+ // 會拿掉 welcome-mode，還原直接進文章/書籍等頁面時迎賓樣式會殘留，
+ // .content 變格線置中、文章上方返回/進入閱讀按鈕列縮成內容寬置中、
+ // 頂欄與菜單被藏（造物主 2026-12-28 截圖）。還原後明確拿掉。
+ document.documentElement.classList.remove('welcome-mode');
+ if(document.body)document.body.classList.remove('welcome-mode');
  // hash 連結進來時主程式已把 history 改寫成 home：把還原的頁面寫回 history，
  // 之後再重新整理才停得住。還原途中原程式自己跳頁（資料不存在退回列表）
  // 會 push 新 state，這時不要覆蓋它。
@@ -4888,7 +4894,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='93af76851c51';
+var BUILD_STAMP='c38380c7941e';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
@@ -6582,7 +6588,7 @@ const target=db.books.find(x=>x.id===bookId);if(!target)return;let group=db.book
 function openArticle(i,readOnly=true){let a=db.articles.find(x=>x.id===i);if(a&&window.__wywArticleGate&&window.__wywArticleGate(a))return;if(a)renderEditor(a,readOnly)}
 function videoEmbedUrl(input){try{const u=new URL(String(input||'').trim());const host=u.hostname.replace(/^www\./,'');if(host==='youtu.be'){const id=u.pathname.split('/').filter(Boolean)[0];return id?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id):null}if(host==='youtube.com'||host==='m.youtube.com'||host==='youtube-nocookie.com'){let id=u.searchParams.get('v');if(!id){const m=u.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/);id=m?.[1]}return id?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id):null}if(host==='vimeo.com'||host==='player.vimeo.com'){const id=u.pathname.split('/').filter(Boolean).pop();return id&&/^\d+$/.test(id)?'https://player.vimeo.com/video/'+id:null}}catch(e){}return null}
 function openSwatchPicker(){const swatches=db.settings.swatches||[];if(!swatches.length){alert('請先在設定新增自訂角色。');return}const src=$('#source');if(!src||src.readOnly)return;const start=src.selectionStart,end=src.selectionEnd,selectedText=src.value.slice(start,end);$('#modalTitle').textContent='選擇文字顏色';$('#modalFields').innerHTML='<div class="swatch-choice-grid">'+swatches.map(c=>`<button type="button" class="swatch-choice" data-pick-swatch="${esc(c.name)}" data-pick-hex="${esc(c.hex)}"><span class="color-preview" style="background:${esc(c.hex)}"></span><span style="white-space:nowrap;text-align:left">${esc(c.name)}<br><small class="muted">${esc(c.hex)}</small></span></button>`).join('')+'</div>' ;$('#modalBack').style.display='flex';$('#modalSave').style.display='none';$$('[data-pick-swatch]').forEach(b=>b.onclick=()=>{const roleName=b.dataset.pickSwatch,hex=b.dataset.pickHex,content=roleName,markup='<'+hex+'>'+content+'</#>';closeModal();src.setRangeText(markup,start,end,'end');const contentStart=start+hex.length+2;src.focus();src.setSelectionRange(contentStart,contentStart+content.length);src.dispatchEvent(new Event('input',{bubbles:true}))})}
-function renderEditor(a,readOnly=true){
+function renderEditor(a,readOnly=true){document.documentElement.classList.remove('welcome-mode');document.body.classList.remove('welcome-mode');
 window.__wywArticleDirty=false;window.__wywSaveCurrent=null;
 trackView('editor',{id:a.id,readOnly:!!readOnly});window.__wywEditorHistoryState=history.state;
 window.scrollTo(0,0);
