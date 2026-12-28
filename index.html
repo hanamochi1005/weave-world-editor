@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="eb8db9fa13df">
+<meta name="wyw-build" content="b888755fa694">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3795,6 +3795,40 @@ if(lsGet(THEME_KEY)==null){
  if(seedDb&&seedDb.settings&&seedDb.settings.theme!==undefined)
   lsSet(THEME_KEY,validTheme(seedDb.settings.theme));
 }
+// 字體資料只存這台裝置本機、不進同步資料（造物主 2026-12-28 指定）：
+// 字體檔本來就在各裝置 IndexedDB，字體清單（customFonts）與目前選用
+// （activeFontId）也改存本機鍵，兩台裝置字體不一樣不會互相覆蓋；
+// 私人/公開同步資料都不帶字體設定。
+var FONT_KEY='wyw_editor_font_v1';
+function localFont(){
+ try{var f=JSON.parse(lsGet(FONT_KEY)||'null');
+  if(f&&typeof f==='object')return {activeFontId:String(f.activeFontId||''),
+   customFonts:Array.isArray(f.customFonts)?f.customFonts:[]};}catch(e){}
+ return {activeFontId:'',customFonts:[]};
+}
+function captureLocalFont(db){
+ if(db&&db.settings&&(db.settings.activeFontId!==undefined||db.settings.customFonts!==undefined))
+  lsSet(FONT_KEY,JSON.stringify({activeFontId:String(db.settings.activeFontId||''),
+   customFonts:Array.isArray(db.settings.customFonts)?db.settings.customFonts:[]}));
+}
+function stripFont(db){
+ if(db&&db.settings){delete db.settings.activeFontId;delete db.settings.customFonts;}
+ return db;
+}
+function applyLocalFont(db){
+ if(db&&typeof db==='object'){db.settings=db.settings||{};
+  var f=localFont();db.settings.activeFontId=f.activeFontId;db.settings.customFonts=f.customFonts;}
+ return db;
+}
+// 首次升級遷移：本機還沒有字體鍵時，沿用這台裝置目前資料裡的字體清單與選用，
+// 之後只讀本機鍵；新裝置沒選過字體就用系統預設，不繼承同步資料的字體
+if(lsGet(FONT_KEY)==null){
+ var fontSeedDb=parseDb(lsGet(KEY))||parseDb(lsGet(APP_KEY));
+ if(fontSeedDb&&fontSeedDb.settings)
+  lsSet(FONT_KEY,JSON.stringify({
+   activeFontId:String(fontSeedDb.settings.activeFontId||''),
+   customFonts:Array.isArray(fontSeedDb.settings.customFonts)?fontSeedDb.settings.customFonts:[]}));
+}
 var READING_KEYS=['interfaceFontSize','fontSize','lineHeight'];
 var READING_DEVICE=((typeof innerWidth==='number'?innerWidth:1024)<=820?'mobile':'desktop');
 var READING_OTHER=(READING_DEVICE==='mobile'?'desktop':'mobile');
@@ -3867,7 +3901,7 @@ function canonical(v,parentKey){
    if(VOLATILE_KEYS[k]||/Moved\d+$/.test(k)||/Removed\d+$/.test(k))return;
    // settings 上三個閱讀單值只是目前裝置套用中的一組，兩組本體在 readingByDevice；
    // 比對時略過單值，避免換裝置開啟就因套用不同組被誤判本機已修改
-   if(parentKey==='settings'&&(READING_KEYS.indexOf(k)>=0||k==='theme'))return;
+   if(parentKey==='settings'&&(READING_KEYS.indexOf(k)>=0||k==='theme'||k==='activeFontId'||k==='customFonts'))return;
    out[k]=canonical(v[k],k);
   });
   return out;
@@ -4048,8 +4082,8 @@ function saveNow(){
  if(state.conflict){setStatus('私人倉庫資料已被其他裝置更新，保存已停下。請重新整理頁面載入最新資料後再編輯。');return Promise.resolve(false);}
  if(state.saving){state.pending=true;return Promise.resolve(false);}
  var text=lsGet(KEY);if(!text)return Promise.resolve(false);
- // 主題只存本機：上傳私人倉庫與同步 B 之前先把 settings.theme 拿掉
- var textDb=parseDb(text);if(textDb)text=JSON.stringify(stripTheme(textDb));
+ // 主題與字體只存本機：上傳私人倉庫與同步 B 之前先拿掉，不跟著同步跑
+ var textDb=parseDb(text);if(textDb)text=JSON.stringify(stripFont(stripTheme(textDb)));
  if(looksLikePublicDb(parseDb(text))){
   // 本機被 B 公開版蓋過的形狀：絕不存回私人倉庫，改重新載入私人完整資料
   setStatus('偵測到本機是 B 公開版資料，已停下不存回私人倉庫，正在重新載入私人完整資料…');
@@ -4085,11 +4119,11 @@ var readingGetCacheText=null,readingGetCacheVal=null;
 Storage.prototype.getItem=function(k){
  if(this===localStorage&&k===APP_KEY){
   var raw=origGet.call(this,KEY);
-  var cacheKey=raw+'|theme:'+localTheme();
+  var cacheKey=raw+'|theme:'+localTheme()+'|font:'+(lsGet(FONT_KEY)||'');
   if(cacheKey===readingGetCacheText)return readingGetCacheVal;
   var db=parseDb(raw);
   // 載入時套用目前裝置（手機/電腦）的文章閱讀組；設定頁與頭像菜單都讀這組
-  var out=db?JSON.stringify(applyLocalTheme(applyReadingForDevice(db))):raw;
+  var out=db?JSON.stringify(applyLocalFont(applyLocalTheme(applyReadingForDevice(db)))):raw;
   readingGetCacheText=cacheKey;readingGetCacheVal=out;
   return out;
  }
@@ -4099,8 +4133,8 @@ Storage.prototype.setItem=function(k,v){
  if(this===localStorage&&k===APP_KEY){
   var db=parseDb(v);
   // 寫入時把單值收進目前裝置組，另一組保留原樣，兩組一起存私人資料
-  if(db)captureLocalTheme(db);
-  origSet.call(this,KEY,db?JSON.stringify(stripTheme(captureReadingOnWrite(db))):v);
+  if(db){captureLocalTheme(db);captureLocalFont(db);}
+  origSet.call(this,KEY,db?JSON.stringify(stripFont(stripTheme(captureReadingOnWrite(db)))):v);
   if(!state.applyingRemote)scheduleSave();return;
  }
  origSet.call(this,k,v);
@@ -4266,7 +4300,7 @@ function syncViewer(text){
 }
 window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile,
  readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,captureReadingOnWrite:captureReadingOnWrite,mergeOtherReadingGroup:mergeOtherReadingGroup,mergeCurrentReadingGroup:mergeCurrentReadingGroup,normalizedReadingGroups:normalizedReadingGroups,
- validTheme:validTheme,localTheme:localTheme,stripTheme:stripTheme,applyLocalTheme:applyLocalTheme};
+ validTheme:validTheme,localTheme:localTheme,stripTheme:stripTheme,applyLocalTheme:applyLocalTheme,localFont:localFont,stripFont:stripFont,applyLocalFont:applyLocalFont};
 
 // ---- 同步狀態按鈕：已同步(綠,不可按)／點擊同步(紅,可按)／同步中(不可按)／無網路(灰,不可按) ----
 var hashCacheText=null,hashCacheVal=null;
@@ -5028,7 +5062,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='eb8db9fa13df';
+var BUILD_STAMP='b888755fa694';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
