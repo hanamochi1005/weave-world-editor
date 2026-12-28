@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="569406a25b8a">
+<meta name="wyw-build" content="4d767180bf20">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4573,7 +4573,109 @@ html body #closeWorldDetails,html body #closeOrganizationDetails,
 html body #closeRoleDetails,html body [data-close-preview]{
  background:transparent!important;border:none!important;
  border-radius:0!important;box-shadow:none!important}
+/* 書籍／CP／角色織譜管理操作補最後更新：比照角色／世界管理操作
+   （標題下方一行 muted 小字「最後更新：日期時間」，編輯按鈕列在下方）。
+   原程式這兩張 .management-actions-card 只有標題＋編輯按鈕，沒寫
+   最後更新（造物主 2026-12-28 截圖指出 A、B 都少了、與其他頁面不一樣）；
+   日期由下方 wyw-admin-last-updated 依該筆資料的 updated 補上。 */
+.management-actions-card .wyw-admin-updated{display:block;margin:0 0 8px}
+/* 電腦版圖片圖庫名片按鈕填滿卡片：複製網址／編輯兩個按鈕在電腦版
+   有多餘空間、沒像手機版填滿名片（造物主 2026-12-28 追加）。
+   按鈕列明確 width:100%，兩個按鈕 flex:1 1 0 等寬伸展（扣掉 gap 後
+   各佔一半），min-width:0 避免文字把按鈕撐出卡片；手機版原本就填滿，
+   同規則套用後維持一致。 */
+html body .gallery-card-actions{width:100%;box-sizing:border-box}
+html body .gallery-card-actions button{flex:1 1 0!important;min-width:0}
 </style>
+<script id="wyw-admin-last-updated">
+(function(){
+'use strict';
+// 書籍／CP（#bookAdminSection）與角色織譜（.management-actions-card，
+// 刪除角色／編輯角色資訊按鈕那張）管理操作補「最後更新：日期時間」，
+// 與角色（entry.updated||entry.created）／世界（w.updated）管理操作一致。
+// 資料本身一直有 updated（建立與編輯都會寫，persist 時
+// refreshOwnerUpdatedTimes 也會維護 books／roles），只是原程式這兩張卡
+// 沒把日期寫進畫面。A、B 共用同一補法；B 只顯示日期，編輯按鈕列
+// 由 B 唯讀層隱藏，不開放編輯。
+function getDb(){try{return (typeof db!=='undefined'&&db)?db:null;}catch(e){return null;}}
+function activeId(kind){
+ try{
+  if(kind==='books'&&typeof activeBook!=='undefined'&&activeBook)return activeBook;
+  if(kind==='roles'&&typeof activeRole!=='undefined'&&activeRole)return activeRole;
+ }catch(e){}
+ try{
+  var st=history.state;
+  if(st&&st.id){
+   if(kind==='books'&&(st.view==='book'||st.view==='cp'))return st.id;
+   if(kind==='roles'&&st.view==='role')return st.id;
+  }
+ }catch(e){}
+ return null;
+}
+function parseStamp(v){
+ var m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\s*(上午|下午)?\s*(\d{1,2}):(\d{2})/);
+ if(!m)return -1;
+ var h=parseInt(m[4],10);
+ if(m[3]==='下午'&&h<12)h+=12;
+ if(m[3]==='上午'&&h===12)h=0;
+ return ((parseInt(m[1],10)*32+parseInt(m[2],10))*24+h)*60+parseInt(m[5],10);
+}
+function ownerFor(card,data){
+ var kind=null;
+ if(card.id==='bookAdminSection'||card.querySelector('#deleteBook,#renameBook,#bookExportSite'))kind='books';
+ else if(card.querySelector('#deleteRole,#renameRole,#roleExportSite'))kind='roles';
+ if(!kind)return null;
+ var id=activeId(kind);
+ var list=Array.isArray(data[kind])?data[kind]:[];
+ var owner=id?list.filter(function(x){return x&&x.id===id;})[0]:null;
+ return owner?{kind:kind,owner:owner}:null;
+}
+function updatedText(data,found){
+ var owner=found.owner;
+ if(owner.updated)return String(owner.updated);
+ if(owner.created)return String(owner.created);
+ // 舊資料連建立時間都沒有時，退而取該筆資料夾／文章裡最新的時間，
+ // 不自己編日期；完全沒有就留空，比照世界管理操作 w.updated 為空的寫法。
+ var fields=found.kind==='books'?['bookId','cpId']:['roleId'];
+ var best='',bestScore=-1;
+ (data.folders||[]).concat(data.articles||[]).forEach(function(x){
+  if(!x||!fields.some(function(f){return x[f]===owner.id;}))return;
+  [x.updated,x.created].forEach(function(v){
+   var score=parseStamp(v);
+   if(score>bestScore){bestScore=score;best=String(v);}
+  });
+ });
+ return best;
+}
+function ensure(){
+ var data=getDb();
+ if(!data||!document.body)return;
+ document.querySelectorAll('.management-actions-card').forEach(function(card){
+  var found=ownerFor(card,data);
+  if(!found)return;
+  var text='最後更新：'+updatedText(data,found);
+  var span=card.querySelector('.wyw-admin-updated');
+  if(!span){
+   span=document.createElement('span');
+   span.className='muted wyw-admin-updated';
+   var head=card.querySelector('h3');
+   if(head&&head.nextSibling)card.insertBefore(span,head.nextSibling);
+   else if(head)card.appendChild(span);
+   else card.insertBefore(span,card.firstChild);
+  }
+  if(span.textContent!==text)span.textContent=text;
+ });
+}
+function start(){
+ ensure();
+ // 管理卡是動態渲染的：每次畫面重繪後檢查，缺了就補、日期變了就更新
+ new MutationObserver(ensure).observe(document.body,{childList:true,subtree:true});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+else start();
+window.__wywAdminLastUpdated={ensure:ensure};
+})();
+</script>
 <script id="wyw-restore-route-on-refresh">
 (function(){
 'use strict';
@@ -4676,7 +4778,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='569406a25b8a';
+var BUILD_STAMP='4d767180bf20';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
