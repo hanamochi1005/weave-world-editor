@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="c38380c7941e">
+<meta name="wyw-build" content="4021809afce6">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -806,7 +806,7 @@ html.welcome-mode::-webkit-scrollbar,html.welcome-mode body::-webkit-scrollbar{d
 .rel-graph-hide-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;min-width:0}
 .rel-graph-hide-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #modalBack .modal:has(.rel-graph-hide-list) .modal-actions{flex:none;margin-top:14px}#modalBack .modal-actions [data-gallery-delete-action]{margin-right:auto}
- .gallery-card-tags{margin:5px 0 8px}
+ 
 
 
 /* v1.53：手機版文章資料夾改為標題、日期字數、操作按鈕的直向排列 */
@@ -4894,7 +4894,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='c38380c7941e';
+var BUILD_STAMP='4021809afce6';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
@@ -6125,7 +6125,7 @@ async function renderGallery(v){
  if(!Array.isArray(db.galleryCategories))db.galleryCategories=[];if(!Array.isArray(db.galleryItems))db.galleryItems=[];
  const total=db.galleryItems.length;
  v.innerHTML=header('ASSET LIBRARY / GALLERY','圖片圖庫','集中管理創作圖片，分類收藏，並複製圖片資料網址貼入文章或其他內容。',`<div class="section-head"><h2>我的圖片（${total}）</h2><div class="actions"><button class="primary" id="galleryUploadButton">＋ 新增圖片</button></div></div>`)+
- `<div class="gallery-toolbar"><div class="field"><input id="gallerySearch" type="search" placeholder="搜尋圖片名稱或標籤…" aria-label="搜尋圖片名稱或標籤"></div><div class="field"><select id="gallerySort" aria-label="圖片排序" data-no-unsaved-guard="true"><option value="newest">最新上傳</option><option value="oldest">最早上傳</option><option value="name">名稱排序</option></select></div></div>
+ `<div class="gallery-toolbar"><div class="field"><input id="gallerySearch" type="search" placeholder="搜尋圖片名稱…" aria-label="搜尋圖片名稱"></div><div class="field"><select id="gallerySort" aria-label="圖片排序" data-no-unsaved-guard="true"><option value="newest">最新上傳</option><option value="oldest">最早上傳</option><option value="name">名稱排序</option></select></div></div>
  <div class="gallery-category-bar"><div class="field"><select id="galleryCategorySelect" aria-label="圖庫分類" data-no-unsaved-guard="true"></select></div><button id="galleryManageCategories">管理分類</button></div><div class="gallery-grid" id="galleryGrid"><div class="empty">正在載入圖庫…</div></div>
  <span id="galleryStatus" hidden aria-live="polite"></span>`;
  const catSelect=$('#galleryCategorySelect'),grid=$('#galleryGrid'),status=$('#galleryStatus'),search=$('#gallerySearch'),sort=$('#gallerySort');let selected='all';
@@ -6164,9 +6164,9 @@ async function renderGallery(v){
  };
  catSelect.onchange=()=>{selected=catSelect.value;renderCards()};
  $('#galleryManageCategories').onclick=openCategoryManager;
- const renderCards=async()=>{releaseGalleryObjectUrls();let items=db.galleryItems.filter(x=>(selected==='all'||x.categoryId===selected)&&(!search.value.trim()||[x.name||'',Array.isArray(x.tags)?x.tags.join(' '):(x.tags||'')].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));if(sort.value==='oldest')items.sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));else if(sort.value==='name')items.sort((a,b)=>(a.name||'').localeCompare(b.name||''));else if(sort.value==='large')items.sort((a,b)=>(b.size||0)-(a.size||0));else items.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+ const renderCards=async()=>{releaseGalleryObjectUrls();let items=db.galleryItems.filter(x=>(selected==='all'||x.categoryId===selected)&&(!search.value.trim()||[x.name||''].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));if(sort.value==='oldest')items.sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));else if(sort.value==='name')items.sort((a,b)=>(a.name||'').localeCompare(b.name||''));else if(sort.value==='large')items.sort((a,b)=>(b.size||0)-(a.size||0));else items.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
  if(!items.length){grid.innerHTML='<div class="empty">這個分類目前沒有圖片。<br>新增圖片後就會顯示在這裡。</div>';return}
- grid.innerHTML=items.map(x=>{const categoryName=String(db.galleryCategories.find(c=>c.id===x.categoryId)?.name||'').trim();const thumbClass=categoryName==='角色'?'gallery-thumb-role':(categoryName?'gallery-thumb-archive':'');return `<article class="gallery-card" data-gallery-card="${esc(x.id)}"><div class="gallery-thumb ${thumbClass}" data-gallery-thumb="${esc(x.id)}"><span class="muted">載入中…</span></div><div class="gallery-card-title" title="${esc(x.name)}">${esc(x.name)}</div>${(Array.isArray(x.tags)?x.tags:String(x.tags||'').split(/[、,，\n]+/)).filter(t=>String(t).trim()).length?`<div class="note-tags gallery-card-tags">${(Array.isArray(x.tags)?x.tags:String(x.tags||'').split(/[、,，\n]+/)).filter(t=>String(t).trim()).map(t=>`<span class="note-tag">${esc(String(t).trim())}</span>`).join('')}</div>`:''}<div class="gallery-card-actions"><button data-gallery-external="${esc(x.id)}" ${x.externalUrl?'':'disabled'} title="${x.externalUrl?'複製圖片網址':'尚未設定圖片網址'}">複製網址</button><button data-gallery-edit="${esc(x.id)}">編輯</button></div></article>`}).join('');
+ grid.innerHTML=items.map(x=>{const categoryName=String(db.galleryCategories.find(c=>c.id===x.categoryId)?.name||'').trim();const thumbClass=categoryName==='角色'?'gallery-thumb-role':(categoryName?'gallery-thumb-archive':'');return `<article class="gallery-card" data-gallery-card="${esc(x.id)}"><div class="gallery-thumb ${thumbClass}" data-gallery-thumb="${esc(x.id)}"><span class="muted">載入中…</span></div><div class="gallery-card-title" title="${esc(x.name)}">${esc(x.name)}</div><div class="gallery-card-actions"><button data-gallery-external="${esc(x.id)}" ${x.externalUrl?'':'disabled'} title="${x.externalUrl?'複製圖片網址':'尚未設定圖片網址'}">複製網址</button><button data-gallery-edit="${esc(x.id)}">編輯</button></div></article>`}).join('');
  for(const x of items){const node=grid.querySelector(`[data-gallery-thumb="${CSS.escape(x.id)}"]`);if(node){const url=String(x.externalUrl||'').trim();if(/^https?:\/\//i.test(url))node.innerHTML=`<img src="${esc(url)}" alt="${esc(x.name)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=muted>無法載入圖片</span>'">`;else node.innerHTML='<span class=muted>尚未設定有效圖片網址</span>'}}
  const copyText=async(value)=>{
   const text=String(value??'');if(!text)throw new Error('沒有可複製的網址');
@@ -6182,14 +6182,13 @@ async function renderGallery(v){
  grid.querySelectorAll('[data-gallery-external]').forEach(b=>b.onclick=async()=>{const item=db.galleryItems.find(x=>x.id===b.dataset.galleryExternal);if(!item)return;const externalUrl=String(item.externalUrl||'').trim();if(!externalUrl)return;try{const result=await copyText(externalUrl);status.textContent=result==='copied'?`已複製「${item.name}」設定的外部網址。`:`已在網站內部視窗顯示「${item.name}」的網址，請手動複製。`}catch(e){alert('複製失敗：'+(e.message||'請確認瀏覽器允許剪貼簿存取'))}});
  grid.querySelectorAll('[data-gallery-edit]').forEach(b=>b.onclick=()=>{
   const item=db.galleryItems.find(x=>x.id===b.dataset.galleryEdit);if(!item)return;
-  const tagText=Array.isArray(item.tags)?item.tags.join('、'):String(item.tags||'');
-  showModal('編輯圖片',[['externalUrl','圖片網址','url'],['name','圖片名稱','text'],['tags','圖片標籤','text'],['categoryId','圖片分類','select']],d=>{
+  showModal('編輯圖片',[['externalUrl','圖片網址','url'],['name','圖片名稱','text'],['categoryId','圖片分類','select']],d=>{
    const name=String(d.name||'').trim(),externalUrl=String(d.externalUrl||'').trim();
    if(!name){alert('請輸入圖片名稱。');return}
    if(!externalUrl){alert('請輸入圖片網址。');return}
    if(!/^https?:\/\//i.test(externalUrl)){alert('圖片網址請使用 http:// 或 https:// 開頭。');return}
-   item.name=name;item.externalUrl=externalUrl;item.tags=String(d.tags||'').split(/[、,，\n]+/).map(x=>x.trim()).filter(Boolean);item.categoryId=String(d.categoryId||'');persist();renderGallery(v)
-  },{name:item.name,externalUrl:item.externalUrl||'',tags:tagText,categoryId:item.categoryId||''});
+   item.name=name;item.externalUrl=externalUrl;item.categoryId=String(d.categoryId||'');persist();renderGallery(v)
+  },{name:item.name,externalUrl:item.externalUrl||'',categoryId:item.categoryId||''});
   const fields=$('#modalFields'),categorySelect=fields.querySelector('select[name="categoryId"]');
   if(categorySelect){categorySelect.innerHTML='<option value="">未分類</option>'+db.galleryCategories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');categorySelect.value=item.categoryId||''}
   const externalInput=fields.querySelector('input[name="externalUrl"]'),externalField=externalInput?.closest('.field');
@@ -6200,7 +6199,6 @@ async function renderGallery(v){
   const showPreview=src=>{if(!preview.isConnected)return;if(!src){preview.innerHTML='<span class="muted">目前沒有可預覽的圖片</span>';return}const img=document.createElement('img');img.src=src;img.alt=item.name;img.style.cssText='width:100%;height:100%;object-fit:contain';img.onerror=()=>{preview.textContent='無法載入圖片預覽'};preview.replaceChildren(img)};
   externalInput?.addEventListener('input',()=>{const url=String(externalInput.value||'').trim();showPreview(/^https?:\/\//i.test(url)?url:'')});
   if(item.externalUrl)showPreview(item.externalUrl);else showPreview('');
-  const tagField=fields.querySelector('input[name="tags"]')?.closest('.field');if(tagField){const hint=document.createElement('small');hint.className='muted';hint.textContent='可使用逗號「,」、全形逗號「，」或頓號「、」分隔多個標籤。';tagField.append(hint)}
   const modalActions=$('#modalBack .modal-actions');
   const deleteRecord=document.createElement('button');deleteRecord.type='button';deleteRecord.className='danger';deleteRecord.textContent='刪除圖片';deleteRecord.dataset.galleryDeleteAction='true';
   deleteRecord.onclick=()=>showConfirmDialog('刪除圖片資料',`確定要刪除「${item.name}」這份圖片資料嗎？圖庫資料將一併刪除，且無法復原。`,async()=>{try{db.galleryItems=db.galleryItems.filter(x=>x.id!==item.id);persist();closeModal();renderGallery(v)}catch(err){alert('刪除圖片失敗：'+(err.message||'請稍後再試。'))}},'刪除圖片');
@@ -6210,9 +6208,9 @@ async function renderGallery(v){
  };
  const openGalleryAddDialog=()=>{
   $('#modalTitle').textContent='新增圖片';
-  $('#modalFields').innerHTML='<div class="field"><label for="galleryNewImageUrl">圖片網址</label><input id="galleryNewImageUrl" type="url" placeholder="輸入圖片網址" autocomplete="url"></div><div class="field"><label for="galleryNewImageName">圖片名稱</label><input id="galleryNewImageName" type="text" placeholder="輸入圖片名稱"></div><div class="field"><label for="galleryNewImageTags">圖片標籤</label><input id="galleryNewImageTags" type="text" placeholder="輸入圖片標籤"><small class="muted">可使用逗號「,」、全形逗號「，」或頓號「、」分隔多個標籤。</small></div><div class="field"><label for="galleryNewImageCategory">圖片分類</label><select id="galleryNewImageCategory"><option value="">未分類</option>'+db.galleryCategories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')+'</select></div>';
+  $('#modalFields').innerHTML='<div class="field"><label for="galleryNewImageUrl">圖片網址</label><input id="galleryNewImageUrl" type="url" placeholder="輸入圖片網址" autocomplete="url"></div><div class="field"><label for="galleryNewImageName">圖片名稱</label><input id="galleryNewImageName" type="text" placeholder="輸入圖片名稱"></div><div class="field"><label for="galleryNewImageCategory">圖片分類</label><select id="galleryNewImageCategory"><option value="">未分類</option>'+db.galleryCategories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')+'</select></div>';
   $('#modalBack').style.display='flex';$('#modalCancel').textContent='取消';$('#modalCancel').onclick=closeModal;$('#modalSave').textContent='新增圖片';$('#modalSave').style.display='';$('#modalSave').disabled=false;
-  $('#modalSave').onclick=()=>{const url=String($('#galleryNewImageUrl')?.value||'').trim(),name=String($('#galleryNewImageName')?.value||'').trim(),tags=String($('#galleryNewImageTags')?.value||'').split(/[、,，\n]+/).map(x=>x.trim()).filter(Boolean),categoryId=String($('#galleryNewImageCategory')?.value||'');if(!url){showNotice('請輸入圖片網址。');return}if(!/^https?:\/\//i.test(url)){showNotice('圖片網址請使用 http:// 或 https:// 開頭。');return}if(!name){showNotice('請輸入圖片名稱。');return}db.galleryItems.push({id:id(),name,externalUrl:url,tags,categoryId,mime:'',size:0,createdAt:new Date().toISOString()});persist();closeModal();renderCategories();renderCards();status.textContent=`已新增「${name}」。`};
+  $('#modalSave').onclick=()=>{const url=String($('#galleryNewImageUrl')?.value||'').trim(),name=String($('#galleryNewImageName')?.value||'').trim(),categoryId=String($('#galleryNewImageCategory')?.value||'');if(!url){showNotice('請輸入圖片網址。');return}if(!/^https?:\/\//i.test(url)){showNotice('圖片網址請使用 http:// 或 https:// 開頭。');return}if(!name){showNotice('請輸入圖片名稱。');return}db.galleryItems.push({id:id(),name,externalUrl:url,categoryId,mime:'',size:0,createdAt:new Date().toISOString()});persist();closeModal();renderCategories();renderCards();status.textContent=`已新增「${name}」。`};
  };
  renderCategories();await renderCards();
  $('#galleryUploadButton').onclick=openGalleryAddDialog;search.oninput=renderCards;sort.onchange=renderCards;
