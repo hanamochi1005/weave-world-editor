@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b037220986f1">
+<meta name="wyw-build" content="91f4889cfafa">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4696,7 +4696,102 @@ html body .article-relation-group.article-privacy-group{display:flex!important;a
 html body .article-privacy-group>label{flex:0 0 auto;white-space:nowrap;color:var(--muted);font-size:13px;font-weight:600}
 html body .article-privacy-row{display:flex;align-items:center;gap:10px}
 html body .article-privacy-group input{flex:1 1 auto;min-width:0;width:auto;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit}
+/* 網站程式更新小窗（造物主 2026-12-28 指定，A、B 都做，比照 B 新內容小窗）：
+   手機版中間上面；電腦版右上角頭像下面靠右。不加全屏遮罩擋操作，
+   容器 pointer-events:none，只有小卡可點；按更新載入最新版停留原頁，
+   按稍後關閉、同一版不再跳。 */
+#wywProgramUpdatePopup{position:fixed;inset:0;z-index:10002;display:flex;align-items:flex-start;justify-content:flex-end;padding:84px clamp(20px,5vw,72px) 20px;background:transparent;box-sizing:border-box;pointer-events:none}
+@media(max-width:820px){#wywProgramUpdatePopup{justify-content:center;padding:84px 20px 20px}}
+#wywProgramUpdatePopup .wyw-update-card{width:min(320px,100%);box-sizing:border-box;padding:22px 20px 18px;border-radius:16px;border:1px solid var(--line,#ddd);background:var(--surface2,#f7f2e9);color:var(--ink,#333);box-shadow:0 18px 48px rgba(40,30,20,.28);text-align:center;pointer-events:auto}
+#wywProgramUpdatePopup .wyw-update-text{margin:0 0 18px;font-size:15px;line-height:1.7}
+#wywProgramUpdatePopup .wyw-update-actions{display:flex;gap:10px;justify-content:center}
+#wywProgramUpdatePopup button{flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+#wywProgramUpdatePopup #wywProgramUpdateNow{border-color:transparent;background:var(--accent,#8a6d4b);color:#fff}
+/* 網站內部視窗（取代瀏覽器原生 alert/prompt，造物主 2026-12-28 指定）：
+   置中小卡＋遮罩，樣式比照文章密碼解鎖視窗；獨立一層疊在編輯視窗
+   上面，關閉後底下的編輯表單原樣保留（舊 showNotice 會蓋掉表單內容）。 */
+#wywNativeDialog{position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(30,24,18,.45);box-sizing:border-box}
+#wywNativeDialog .wyw-native-card{width:min(380px,100%);box-sizing:border-box;padding:24px 22px 20px;border-radius:16px;border:1px solid var(--line,#ddd);background:var(--surface2,#f7f2e9);color:var(--ink,#333);box-shadow:0 18px 48px rgba(40,30,20,.28)}
+#wywNativeDialog .wyw-native-text{margin:0;font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+#wywNativeDialog input{width:100%;box-sizing:border-box;margin-top:14px;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:8px;background:transparent;color:inherit;font:inherit}
+#wywNativeDialog .wyw-native-actions{display:flex;gap:10px;margin-top:18px}
+#wywNativeDialog button{flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+#wywNativeDialog #wywNativeOk{border-color:transparent;background:var(--accent,#8a6d4b);color:#fff}
 </style>
+<script id="wyw-native-dialog">
+(function(){
+'use strict';
+// 瀏覽器原生視窗盤點（造物主 2026-12-28 追加）：基準檔 alert 共 47 處
+// （原本已被 window.alert=showNotice 改成站內通知，但 showNotice 會
+// 蓋掉底下編輯表單的標題與內容）、prompt 4 處（百科/世界編輯工具列
+// 「請輸入網址」「請輸入角色／色彩標記名稱」各 2 處，仍是原生視窗）、
+// confirm 0 處（刪除等確認原本就用站內 showConfirmDialog）。
+// 這裡提供網站內部視窗：alert 改獨立小窗（佇列依序顯示、不蓋表單），
+// prompt 改站內輸入視窗（非同步回呼，4 處呼叫端由 build 補丁改寫）。
+// beforeunload 未保存離開確認是瀏覽器強制行為、無法改站內視窗，
+// 只在關閉分頁／F5 且有未保存修改時出現；按更新小窗的「更新」時
+// 會先用站內小窗確認，再繞過它，不會跳原生視窗。
+var queue=[],showing=false;
+function showNext(){
+ if(showing||!queue.length)return;
+ if(!document.body){setTimeout(showNext,50);return;}
+ showing=true;
+ var job=queue.shift();
+ var dialog=document.createElement('div');
+ dialog.id='wywNativeDialog';
+ dialog.setAttribute('role','dialog');
+ dialog.setAttribute('aria-modal','true');
+ dialog.setAttribute('aria-label',job.text);
+ var card=document.createElement('div');
+ card.className='wyw-native-card';
+ var text=document.createElement('p');
+ text.className='wyw-native-text';
+ text.textContent=job.text;
+ card.appendChild(text);
+ var input=null;
+ if(job.prompt){
+  input=document.createElement('input');
+  input.type='text';input.id='wywNativeInput';
+  card.appendChild(input);
+ }
+ var actions=document.createElement('div');
+ actions.className='wyw-native-actions';
+ function done(value){
+  if(dialog.parentNode)dialog.parentNode.removeChild(dialog);
+  showing=false;
+  if(job.cb)job.cb(value);
+  showNext();
+ }
+ if(job.prompt){
+  var cancelBtn=document.createElement('button');
+  cancelBtn.type='button';cancelBtn.id='wywNativeCancel';cancelBtn.textContent='取消';
+  cancelBtn.addEventListener('click',function(){done(null);});
+  actions.appendChild(cancelBtn);
+ }
+ var okBtn=document.createElement('button');
+ okBtn.type='button';okBtn.id='wywNativeOk';okBtn.textContent='確定';
+ okBtn.addEventListener('click',function(){done(job.prompt?input.value:undefined);});
+ actions.appendChild(okBtn);
+ card.appendChild(actions);
+ dialog.appendChild(card);
+ dialog.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&job.prompt){e.preventDefault();done(input.value);}
+  else if(e.key==='Escape'){e.preventDefault();done(job.prompt?null:undefined);}
+ });
+ document.body.appendChild(dialog);
+ if(input)input.focus();else okBtn.focus();
+}
+window.alert=function(message){
+ queue.push({text:String(message==null?'':message),prompt:false,cb:null});
+ showNext();
+};
+window.wywPromptInternal=function(text,cb){
+ queue.push({text:String(text||''),prompt:true,cb:cb});
+ showNext();
+};
+window.__wywNativeDialog={queueLength:function(){return queue.length;}};
+})();
+</script>
 <script id="wyw-admin-last-updated">
 (function(){
 'use strict';
@@ -4892,16 +4987,107 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 <script id="wyw-service-worker">
 (function(){
 'use strict';
-// 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
-// 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='b037220986f1';
+// 離線快取＋程式更新偵測：開啟／F5、切回分頁、每 60 秒檢查線上 index
+// 版本戳，偵測到網站有更新就跳小窗（比照 B 新內容小窗，更新／稍後，
+// A、B 都做，造物主 2026-12-28 指定）；按更新帶版本查詢參數重載，
+// 繞過 GitHub Pages 約 10 分鐘的 CDN／HTTP 快取，停留原頁、不用關閉重啟。
+// 按稍後只關小窗，同一版不再跳（再有更新的一版才再跳）；手動 F5 後
+// 會再跳一次提醒。舊版用 sessionStorage 記住「已為某版重載過」就永遠不再
+// 重載，F5 同分頁 sessionStorage 不清，若第一次重載仍拿到 CDN 舊 index
+// 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
+// 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
+// 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
+var BUILD_STAMP='91f4889cfafa';
 var RELOAD_KEY='wyw_build_reloaded_for';
-function reloadOnceFor(stamp){
+function stripBuildParam(){
  try{
-  if(sessionStorage.getItem(RELOAD_KEY)===stamp)return false;
-  sessionStorage.setItem(RELOAD_KEY,stamp);
+  var u=new URL(location.href);
+  if(!u.searchParams.has('__wyw_v'))return;
+  u.searchParams.delete('__wyw_v');
+  history.replaceState(history.state,'',u.pathname+u.search+u.hash);
  }catch(e){}
- location.reload();
+}
+function clearReloadGuard(){
+ try{sessionStorage.removeItem(RELOAD_KEY);}catch(e){}
+}
+// 已載入的正是要更新的那版：清掉網址上的版本參數與重試記錄
+try{
+ if(new URL(location.href).searchParams.get('__wyw_v')===BUILD_STAMP){
+  stripBuildParam();clearReloadGuard();
+ }
+}catch(e){}
+function reloadForUpdate(stamp){
+ var now=Date.now(),rec=null;
+ try{rec=JSON.parse(sessionStorage.getItem(RELOAD_KEY)||'null');}catch(e){}
+ if(!rec||rec.stamp!==stamp||now-(rec.last||0)>60000)
+  rec={stamp:stamp,count:0,last:0};
+ if(rec.count>=6)return false;
+ var wait=rec.count===0?0:Math.max(0,5000-(now-rec.last));
+ rec.count+=1;rec.last=now+wait;
+ try{sessionStorage.setItem(RELOAD_KEY,JSON.stringify(rec));}catch(e){}
+ var go=function(){
+  try{
+   var u=new URL(location.href);
+   u.searchParams.set('__wyw_v',stamp);
+   location.replace(u.toString());
+  }catch(e){location.reload();}
+ };
+ if(wait)setTimeout(go,wait);else go();
+ return true;
+}
+var promptedStamp=null,pendingStamp=null;
+function closeProgramUpdatePopup(){
+ var popup=document.getElementById('wywProgramUpdatePopup');
+ if(popup&&popup.parentNode)popup.parentNode.removeChild(popup);
+}
+function maybeShowProgramUpdatePopup(stamp){
+ if(!stamp||stamp===promptedStamp)return false;
+ if(document.getElementById('wywProgramUpdatePopup'))return false;
+ if(!document.body)return false;
+ promptedStamp=stamp;pendingStamp=stamp;
+ var popup=document.createElement('div');
+ popup.id='wywProgramUpdatePopup';
+ popup.setAttribute('role','dialog');
+ popup.setAttribute('aria-modal','false');
+ popup.setAttribute('aria-label','偵測到網站有更新，是否更新網頁。');
+ var card=document.createElement('div');
+ card.className='wyw-update-card';
+ var text=document.createElement('p');
+ text.className='wyw-update-text';
+ text.textContent='偵測到網站有更新，是否更新網頁。';
+ var actions=document.createElement('div');
+ actions.className='wyw-update-actions';
+ var laterBtn=document.createElement('button');
+ laterBtn.type='button';laterBtn.id='wywProgramUpdateLater';laterBtn.textContent='稍後';
+ // 稍後：只關小窗不重載，同一版不再跳；再有更新的一版才會再跳
+ laterBtn.addEventListener('click',function(){closeProgramUpdatePopup();});
+ var nowBtn=document.createElement('button');
+ nowBtn.type='button';nowBtn.id='wywProgramUpdateNow';nowBtn.textContent='更新';
+ // 更新：帶版本參數重載拿最新版，網址 hash 與 history 不變、停留原頁
+ // （捲動位置由還原層在 pagehide 寫回 history，重載後還原）。
+ // 有未保存修改時先在小窗內確認（不跳瀏覽器原生離開視窗），
+ // 確定後繞過 beforeunload 保護再重載。
+ var confirmed=false;
+ nowBtn.addEventListener('click',function(){
+  var unsaved=false;
+  try{unsaved=!!window.__wywArticleDirty||
+   (typeof wywPendingEdits!=='undefined'&&wywPendingEdits);}catch(e){}
+  if(unsaved&&!confirmed){
+   confirmed=true;
+   text.textContent='有尚未保存的修改，確定要更新嗎？未保存內容會遺失。';
+   nowBtn.textContent='確定更新';
+   return;
+  }
+  try{window.__wywArticleDirty=false;}catch(e){}
+  try{wywGuardBypass=true;}catch(e){}
+  closeProgramUpdatePopup();reloadForUpdate(stamp);
+ });
+ actions.appendChild(laterBtn);
+ actions.appendChild(nowBtn);
+ card.appendChild(text);
+ card.appendChild(actions);
+ popup.appendChild(card);
+ document.body.appendChild(popup);
  return true;
 }
 function checkProgramUpdate(){
@@ -4912,29 +5098,55 @@ function checkProgramUpdate(){
  .then(function(text){
   if(!text)return;
   var m=text.match(/name="wyw-build" content="([a-z0-9]+)"/);
-  if(m&&m[1]!==BUILD_STAMP)reloadOnceFor(m[1]);
+  if(!m)return;
+  if(m[1]!==BUILD_STAMP){
+   // 網址已帶這一版的版本參數卻仍載入舊版＝剛按過更新、CDN 還沒傳播，
+   // 使用者已同意更新，直接間隔重試重載，不再跳窗問一次
+   var wanted=null;
+   try{wanted=new URL(location.href).searchParams.get('__wyw_v');}catch(e){}
+   if(wanted===m[1])reloadForUpdate(m[1]);
+   else maybeShowProgramUpdatePopup(m[1]);
+  }
+  else{closeProgramUpdatePopup();stripBuildParam();clearReloadGuard();}
  }).catch(function(){});
 }
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
  var hadController=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',function(){
-  // 新版 SW 接管（程式已更新）時重載一次拿到新 index；首次安裝不重載
-  if(hadController)reloadOnceFor('sw-controllerchange');
+  // 新版 SW 接管時重新檢查線上版本戳：index 已是最新就不跳窗（避免
+  // 只更新 sw.js 時打斷編輯），index 是舊的才跳小窗問是否更新。
+  // 舊版固定用 'sw-controllerchange' 當記錄鍵，同一分頁第二次更新就
+  // 被 sessionStorage 擋住不再重載，一併改掉。首次安裝不檢查。
+  if(hadController)checkProgramUpdate();
  });
  window.addEventListener('load',function(){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
   .then(function(reg){
-   if(reg&&reg.update)reg.update().catch(function(){});
+   var poke=function(){
+    if(reg&&reg.update)reg.update().catch(function(){});
+    checkProgramUpdate();
+   };
+   poke();
    document.addEventListener('visibilitychange',function(){
-    if(document.visibilityState==='visible'&&reg&&reg.update)reg.update().catch(function(){});
+    if(document.visibilityState==='visible')poke();
    });
-  }).catch(function(){});
-  checkProgramUpdate();
+   // 頁面開著時也偵測得到更新：每 60 秒檢查一次（小窗不擋操作，
+   // 按稍後同一版不重跳，不會一直吵）
+   setInterval(poke,60000);
+  }).catch(function(){checkProgramUpdate();});
  });
 }else{
- window.addEventListener('load',checkProgramUpdate);
+ window.addEventListener('load',function(){
+  checkProgramUpdate();
+  document.addEventListener('visibilitychange',function(){
+   if(document.visibilityState==='visible')checkProgramUpdate();
+  });
+  setInterval(checkProgramUpdate,60000);
+ });
 }
-window.__wywBuild={stamp:BUILD_STAMP,checkProgramUpdate:checkProgramUpdate};
+window.__wywBuild={stamp:BUILD_STAMP,checkProgramUpdate:checkProgramUpdate,
+ reloadForUpdate:reloadForUpdate,
+ maybeShowProgramUpdatePopup:maybeShowProgramUpdatePopup};
 })();
 </script>
 <script id="wyw-json-import-no-create">
@@ -5335,7 +5547,7 @@ returnToPrevious=function(fallback){if(wywPendingEdits&&!wywGuardBypass){showCon
 
 function showNotice(message,title='通知'){ $('#modalTitle').textContent=title;$('#modalFields').innerHTML='<p style="line-height:1.8;margin:0">'+esc(message)+'</p>';$('#modalBack').style.display='flex';$('#modalCancel').textContent='關閉';$('#modalSave').style.display='none';$('#modalCancel').onclick=()=>{wywGuardBypass=true;closeModal();wywGuardBypass=false}; }
 function showUnsavedNotice(){ $('#modalTitle').textContent='尚有內容未保存';$('#modalFields').innerHTML='<p style="line-height:1.8;margin:0">目前文章有尚未保存的修改。請先按下「立即保存」，保存完成後才能離開此頁面，避免內容遺失。</p>';$('#modalBack').style.display='flex';$('#modalCancel').textContent='返回編輯';$('#modalSave').style.display='none';$('#modalCancel').onclick=closeModal; }
-function showConfirmDialog(title,message,onConfirm,confirmLabel='確認刪除'){ $('#modalBack').querySelectorAll('[data-gallery-delete-action]').forEach(x=>x.remove()); $('#modalTitle').textContent=title;$('#modalFields').innerHTML='<p style="line-height:1.8;margin:0">'+esc(message)+'</p>';$('#modalBack').style.display='flex';$('#modalCancel').textContent='取消';$('#modalSave').textContent=confirmLabel;$('#modalSave').style.display='';$('#modalSave').disabled=false;$('#modalCancel').onclick=()=>{wywGuardBypass=true;closeModal();wywGuardBypass=false};$('#modalSave').onclick=()=>{wywGuardBypass=true;closeModal();wywGuardBypass=false;onConfirm?.()}; } window.alert=(message)=>showNotice(String(message));
+function showConfirmDialog(title,message,onConfirm,confirmLabel='確認刪除'){ $('#modalBack').querySelectorAll('[data-gallery-delete-action]').forEach(x=>x.remove()); $('#modalTitle').textContent=title;$('#modalFields').innerHTML='<p style="line-height:1.8;margin:0">'+esc(message)+'</p>';$('#modalBack').style.display='flex';$('#modalCancel').textContent='取消';$('#modalSave').textContent=confirmLabel;$('#modalSave').style.display='';$('#modalSave').disabled=false;$('#modalCancel').onclick=()=>{wywGuardBypass=true;closeModal();wywGuardBypass=false};$('#modalSave').onclick=()=>{wywGuardBypass=true;closeModal();wywGuardBypass=false;onConfirm?.()}; } /* alert 已由共用層改為網站內部小窗（wyw-native-dialog），不再用 showNotice 蓋掉編輯表單 */
 $('#modalCancel').onclick=closeModal;$('#modalBack').onclick=e=>{if(e.target.id==='modalBack')closeModal()};
 function submitModal(){let d={};$$('#modalFields [name]').forEach(x=>d[x.name]=x.value);if(Object.prototype.hasOwnProperty.call(d,'name')&&!d.name.trim())return;modalCallback?.(d);if(typeof wywPendingEdits!=='undefined')wywPendingEdits=false;closeModal()}
 $('#modalSave').onclick=submitModal;
@@ -6042,9 +6254,9 @@ $('#encyExportSite').onclick=()=>exportCharacterProfile(entry,'characterprofile'
    $('#encRemoveIndent').onclick=()=>{encSrc.value=encSrc.value.split('\n').map(x=>x.replace(/^(?:　　|　|[\t ]+)/,'')).join('\n');encRemember();encClosePanel()};
    $('#encEnglishSpace').onclick=()=>{encSrc.value=encSrc.value.replace(/([\u3400-\u9fff])([A-Za-z0-9])/g,'$1 $2').replace(/([A-Za-z0-9])([\u3400-\u9fff])/g,'$1 $2');encRemember();encClosePanel()};
    $('#encAddImage').onclick=()=>{encClosePanel();openImageInsertDialog(md=>encInsert(md))};
-   $('#encAddLink').onclick=()=>{encClosePanel();const url=prompt('請輸入網址');if(url)encInsert(`[連結文字](${url})`)};
+   $('#encAddLink').onclick=()=>{encClosePanel();wywPromptInternal('請輸入網址',url=>{if(url)encInsert(`[連結文字](${url})`)})};
    $('#encAddCollapse').onclick=()=>{encClosePanel();showModal('添加收納區塊',[['title','收納區塊標題','text'],['content','收納內容','textarea']],d=>{const title=String(d.title||'').trim();if(!title){showNotice('請輸入收納區塊標題。');return}const content=String(d.content||'');const head=`\n\n::: 收納 ${title}\n`;const snippet=head+`${content}\n:::\n`;const start=encSrc.selectionStart;encInsert(snippet);encSrc.focus();encSrc.setSelectionRange(start+head.length,start+head.length+content.length)})};
-   $('#encAddRole').onclick=()=>{encClosePanel();const name=prompt('請輸入角色／色彩標記名稱');if(name)encInsert(`<${name}>文字</#>`)};
+   $('#encAddRole').onclick=()=>{encClosePanel();wywPromptInternal('請輸入角色／色彩標記名稱',name=>{if(name)encInsert(`<${name}>文字</#>`)})};
    $('#encPickColor').onclick=()=>{encPanel('選擇顏色','<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+(db.settings.swatches||[]).map((c,i)=>`<button type="button" class="quickbar-setting-action" data-pick-color="${i}" style="display:flex;justify-content:space-between;width:100%;margin-bottom:8px"><span>${esc(c.hex)}</span><span style="background:${esc(c.hex)};color:${c.textHex||'#4A3A28'};padding:2px 10px;border-radius:6px">${esc(c.name)}</span></button>`).join('')+'</div>',()=>{document.querySelectorAll('[data-pick-color]').forEach(b=>b.onclick=()=>{let c=db.settings.swatches[Number(b.dataset.pickColor)];encClosePanel();encInsert(`<#${String(c.hex).replace('#','')}|${c.name}>`)})})};
   });
   const encOpenSettings=()=>encPanel('編輯自訂項目','<div class="quickbar-editor-list" id="encQuickbarRows"></div><div class="quickbar-editor-footer"><button type="button" class="primary" id="encQuickbarAdd">＋新增自訂項目</button><button type="button" class="primary" id="encQuickbarSave">保存自訂項目</button></div>',()=>{
@@ -7008,9 +7220,9 @@ if(editing){
    $('#worldRemoveIndent').onclick=()=>{worldSrc.value=worldSrc.value.split('\n').map(x=>x.replace(/^(?:　　|　|[\t ]+)/,'')).join('\n');worldRemember();worldClosePanel()};
    $('#worldEnglishSpace').onclick=()=>{worldSrc.value=worldSrc.value.replace(/([\u3400-\u9fff])([A-Za-z0-9])/g,'$1 $2').replace(/([A-Za-z0-9])([\u3400-\u9fff])/g,'$1 $2');worldRemember();worldClosePanel()};
    $('#worldAddImage').onclick=()=>{worldClosePanel();openImageInsertDialog(md=>worldInsert(md))};
-   $('#worldAddLink').onclick=()=>{worldClosePanel();const url=prompt('請輸入網址');if(url)worldInsert(`[連結文字](${url})`)};
+   $('#worldAddLink').onclick=()=>{worldClosePanel();wywPromptInternal('請輸入網址',url=>{if(url)worldInsert(`[連結文字](${url})`)})};
    $('#worldAddCollapse').onclick=()=>{worldClosePanel();showModal('添加收納區塊',[['title','收納區塊標題','text'],['content','收納內容','textarea']],d=>{const title=String(d.title||'').trim();if(!title){showNotice('請輸入收納區塊標題。');return}const content=String(d.content||'');const head=`\n\n::: 收納 ${title}\n`;const snippet=head+`${content}\n:::\n`;const start=worldSrc.selectionStart;worldInsert(snippet);worldSrc.focus();worldSrc.setSelectionRange(start+head.length,start+head.length+content.length)})};
-   $('#worldAddRole').onclick=()=>{worldClosePanel();const name=prompt('請輸入角色／色彩標記名稱');if(name)worldInsert(`<${name}>文字</#>`)};
+   $('#worldAddRole').onclick=()=>{worldClosePanel();wywPromptInternal('請輸入角色／色彩標記名稱',name=>{if(name)worldInsert(`<${name}>文字</#>`)})};
   });
   const worldOpenSettings=()=>worldPanel('編輯自訂項目','<div class="quickbar-editor-list" id="worldQuickbarRows"></div><div class="quickbar-editor-footer"><button type="button" class="primary" id="worldQuickbarAdd">＋新增自訂項目</button><button type="button" class="primary" id="worldQuickbarSave">保存自訂項目</button></div>',()=>{
    const sync=()=>{$$('#worldQuickbarRows [data-world-qid]').forEach(row=>{const item=worldQuickbarItems.find(x=>x.id===row.dataset.worldQid);if(!item)return;item.content=row.querySelector('[data-world-content]')?.value??item.content;item.label=row.querySelector('[data-world-label]')?.value??item.label})};

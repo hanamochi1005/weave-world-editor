@@ -1,15 +1,17 @@
-// WEAVE WORLD 離線快取（wyw-editor-v36）
+// WEAVE WORLD 離線快取（wyw-editor-v37）
 // 策略：頁面與 public-data.json 都是 network-first——有網路抓最新並更新快取，
 // 離線用上次快取。更新程式後重新整理就能拿到新版，不被舊快取卡住。
 // GitHub API 等跨網域請求不攔截、不快取。
-var CACHE = 'wyw-editor-v36';
+var CACHE = 'wyw-editor-v37';
 self.addEventListener('install', function (event) {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return Promise.all(['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'].map(function (u) {
-        return fetch(u, { cache: 'no-store' }).then(function (res) {
-          if (res && res.ok) return cache.put(u === './' ? './index.html' : u, res);
+      return Promise.all(['./index.html', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'].map(function (u) {
+        // 帶快取名查詢參數抓預快取：避開 GitHub Pages CDN 還沒更新的舊檔，
+        // 不把舊 index 寫進新版快取（舊版沒帶參數，CDN 舊檔會毒化新快取）
+        return fetch(u + '?__wyw_sw=' + CACHE, { cache: 'no-store' }).then(function (res) {
+          if (res && res.ok && res.status === 200) return cache.put(u, res);
         }).catch(function () {});
       }));
     })
@@ -24,11 +26,15 @@ self.addEventListener('activate', function (event) {
   );
 });
 function networkFirst(event, cacheKey) {
-  // no-store：繞過 GitHub Pages 約 10 分鐘的 HTTP 快取，關閉重開也抓最新程式
-  return fetch(event.request, { cache: 'no-store' }).then(function (res) {
-    if (res && res.ok) {
+  // 用網址字串抓、不複製導覽請求：fetch(event.request,{cache:'no-store'})
+  // 複製 mode=navigate 的請求在部分瀏覽器會出問題，F5 可能因此拿不到
+  // 最新 index。網址保留 __wyw_v 版本參數，CDN 快取未更新時也能繞過；
+  // no-store 繞過瀏覽器 HTTP 快取。只把完整 200 回應寫進快取，
+  // 版本檢查的 Range 部分回應（206）不寫，避免毒化／報錯。
+  return fetch(event.request.url, { cache: 'no-store', credentials: 'same-origin' }).then(function (res) {
+    if (res && res.ok && res.status === 200) {
       var clone = res.clone();
-      caches.open(CACHE).then(function (cache) { cache.put(cacheKey, clone); });
+      caches.open(CACHE).then(function (cache) { cache.put(cacheKey, clone); }).catch(function () {});
     }
     return res;
   }).catch(function () {
