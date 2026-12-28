@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="5a8644f4a2ea">
+<meta name="wyw-build" content="67e1746c918d">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4797,7 +4797,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 'use strict';
 // 離線快取＋程式自動更新：開啟時檢查線上 index 版本戳，有新版自動重載一次，
 // 不用手動清快取；sessionStorage 記住已為哪個版本重載過，避免無限重載。
-var BUILD_STAMP='5a8644f4a2ea';
+var BUILD_STAMP='67e1746c918d';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function reloadOnceFor(stamp){
  try{
@@ -7288,7 +7288,7 @@ $$('[data-hl-other-btn]').forEach(b=>b.onclick=()=>{const menu=document.querySel
 $$('[data-highlight-other]').forEach(inp=>{inp.oninput=()=>{let v=inp.value.trim();if(v&&v[0]!=='#')v='#'+v;const pv=document.querySelector('[data-hl-preview="'+inp.dataset.highlightOther+'"]');if(pv&&/^#[0-9a-fA-F]{6}$/.test(v))pv.style.background=v};inp.onchange=()=>{let v=inp.value.trim();if(v&&v[0]!=='#')v='#'+v;if(/^#[0-9a-fA-F]{6}$/.test(v)){s[inp.dataset.highlightOther]=v.toUpperCase();persist();setTheme();renderSettings($('#view'))}}});
 const _ss=$('#saveSettings');if(_ss)_ss.onclick=()=>{let invalid=$$('[data-theme-hex]').find(x=>!validHex(x.value));if(invalid){alert('請修正無效的 HEX 色碼。');invalid.focus();return}persist();setTheme()};
  $('#resetTheme').onclick=()=>{Object.assign(s,{dialogueLight:'#A05A2C',highlightLight:'#DADADA',dialogueDark:'#D6B99B',highlightDark:'#5A5143',quoteLight:'#ECECEC',fontSize:16,interfaceFontSize:16,lineHeight:1.5});persist();renderSettings($('#view'));setTheme()};
-$('#restoreSwatches').onclick=()=>showConfirmDialog('恢復預設色票','恢復成預設的三個自訂色票？目前色票設定將被取代。',()=>{s.swatches=structuredClone(seed.settings.swatches);persist();renderSettings($('#view'));alert('已恢復預設色票。')},'恢復預設');
+if($('#restoreSwatches'))$('#restoreSwatches').onclick=()=>showConfirmDialog('恢復預設色票','恢復成預設的三個自訂色票？目前色票設定將被取代。',()=>{s.swatches=structuredClone(seed.settings.swatches);persist();renderSettings($('#view'));alert('已恢復預設色票。')},'恢復預設');
 if($('#addSwatch'))$('#addSwatch').onclick=()=>{s.swatches.push({name:'新角色',hex:'#888888'});renderSettings($('#view'))};
 $$('[data-swatch-delete]').forEach(b=>b.onclick=()=>{let i=Number(b.dataset.swatchDelete),swatch=s.swatches[i];if(!swatch)return;showConfirmDialog('確認刪除色票',`確定要刪除色票「${swatch.name}」嗎？文章中已使用此色票的文字內容會保留，但顏色標記將失效並恢復為一般文字。`,()=>{pushTrash('settingSwatch',swatch,{index:i});s.swatches.splice(i,1);persist();renderSettings($('#view'))})});
 $$('[data-swatch-up],[data-swatch-down]').forEach(b=>b.onclick=()=>{const i=Number(b.hasAttribute('data-swatch-up')?b.dataset.swatchUp:b.dataset.swatchDown);const delta=b.hasAttribute('data-swatch-up')?-1:1;const j=i+delta;if(i<0||j<0||j>=s.swatches.length)return;$$('[data-swatch-name]').forEach(el=>{const k=Number(el.dataset.swatchName);if(s.swatches[k])s.swatches[k].name=el.value});$$('[data-swatch-hex]').forEach(el=>{const k=Number(el.dataset.swatchHex);if(s.swatches[k])s.swatches[k].hex=el.value.trim().toUpperCase()});[s.swatches[i],s.swatches[j]]=[s.swatches[j],s.swatches[i]];persist();renderSettings($('#view'))});
