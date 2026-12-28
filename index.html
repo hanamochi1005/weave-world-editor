@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="296dc0bcf839">
+<meta name="wyw-build" content="ca6127f4eba1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5194,9 +5194,10 @@ html body .article-privacy-group input{flex:1 1 auto;min-width:0;width:auto;box-
 #wywNativeDialog button{flex:1;padding:10px 14px;border-radius:999px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 #wywNativeDialog #wywNativeOk{border-color:transparent;background:var(--accent,#8a6d4b);color:#fff}
 /* 頂欄路徑可點（造物主 2026-12-28 指定，A、B、手機版與電腦版都做）：
-   第一段（DATABASE／WORKSPACE 等）只是裝飾、不可點；第二段開始
-   （WORLDS 等列表、名稱、DETAILS）可點跳對應頁面。按鈕外觀與
-   原路徑文字一致（無底色無邊框），長名稱只截最後一段、不擠出頂欄。 */
+   第一段（DATABASE／WORKSPACE／ARTICLE 等）只是裝飾、不可點；第二段開始
+   可點跳對應頁面。文章頁三層「ARTICLE／區域／文章標題」，區域段可點
+   回開文章的區域。按鈕外觀與原路徑文字一致（無底色無邊框），
+   長名稱截斷顯示、不擠出頂欄。 */
 .topbar-left{min-width:0;flex:1 1 auto}
 #crumb{display:inline-flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
 #crumb .wyw-crumb-first,#crumb .wyw-crumb-sep{flex:0 0 auto}
@@ -5204,6 +5205,8 @@ html body .article-privacy-group input{flex:1 1 auto;min-width:0;width:auto;box-
  background:none;border:none;border-radius:0;box-shadow:none;padding:8px 2px;margin:0;
  color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}
 #crumb .wyw-crumb-link:hover,#crumb .wyw-crumb-link:active{color:var(--accent)}
+#crumb .wyw-crumb-area{flex:0 1 auto;max-width:42%}
+#crumb .wyw-crumb-current{flex:1 1 auto}
 </style>
 <script id="wyw-native-dialog">
 (function(){
@@ -5287,17 +5290,29 @@ window.__wywNativeDialog={queueLength:function(){return queue.length;}};
 // 第二段開始可點跳對應頁面——第二段是列表名（WORLDS／BOOKS／
 // CHARACTERS／CP DATABASE 等）且後面還有名稱段時，點了跳回該列表頁；
 // 名稱段（第三段）在 DETAILS 頁點了回角色管理頁；其餘段（目前頁）
-// 點了回到頁面頂部。原程式用 textContent 寫 #crumb，這裡用
-// MutationObserver 監看、拆成按鈕，不改原程式寫法。
+// 點了回到頁面頂部。
+// 文章頁固定三層「ARTICLE（裝飾）／區域／文章標題」：第二段顯示
+// 開這篇文章的區域（從書籍、CP、角色、世界、百業、資料夾、列表或
+// 源初觀測等哪裡開，就顯示哪裡），點了直接回該區域；重新整理直接
+// 回到文章、沒有開啟處紀錄時，改依文章所屬區域顯示。區域資訊存進
+// 該筆 history state，重新整理與上一頁／下一頁回來都保留。
+// 原程式用 textContent 寫 #crumb，這裡用 MutationObserver 監看、
+// 拆成按鈕，不改原程式寫法。
 var PAGE_MAP={HOME:'home',OBSERVATORY:'observatory',BOOKS:'books',
  CHARACTERS:'roles','CP DATABASE':'cpbooks',ORGANIZATIONS:'organizations',
  WORLDS:'worlds',INSPIRATION:'inspiration',QUOTES:'quotes',GALLERY:'gallery',
- HANDBOOK:'handbook',PALETTE:'palette',STATS:'stats',SETTINGS:'settings'};
+ HANDBOOK:'handbook',PALETTE:'palette',STATS:'stats',SETTINGS:'settings',
+ TRASH:'trash'};
 var LIST_LABEL={home:'迎賓頁',observatory:'源初觀測',books:'藏書篇章列表',
  roles:'角色織譜列表',cpbooks:'命運交織列表',organizations:'百業織錄列表',
  worlds:'世界織卷列表',inspiration:'零碎殘篇',quotes:'名句收藏',
  gallery:'圖片圖庫',handbook:'織寫手冊',palette:'調色工坊',stats:'創作軌跡',
- settings:'偏好設定'};
+ settings:'偏好設定',trash:'回收桶'};
+var CATEGORY_LABEL={home:'夢之開端',observatory:'源初觀測',books:'藏書篇章',
+ roles:'角色織譜',cpbooks:'命運交織',organizations:'百業織錄',
+ worlds:'世界織卷',inspiration:'零碎殘篇',quotes:'名句收藏',
+ gallery:'圖片圖庫',handbook:'織寫手冊',palette:'調色工坊',stats:'創作軌跡',
+ settings:'偏好設定',trash:'回收桶'};
 function isViewer(){return !!document.getElementById('wyw-viewer-readonly');}
 function parseCrumb(raw){
  var text=String(raw||'').trim();
@@ -5330,8 +5345,221 @@ function parseCrumb(raw){
  return [parts[0],parts[1],parts.slice(2).join(' / ')];
 }
 function scrollTop(){window.scrollTo(0,0);}
-function navigate(index,segments){
+function getDb(){try{return (typeof db!=='undefined'&&db)?db:null;}catch(e){return null;}}
+function globalId(name){
+ try{
+  if(name==='activeBook')return typeof activeBook!=='undefined'?activeBook:null;
+  if(name==='activeRole')return typeof activeRole!=='undefined'?activeRole:null;
+  if(name==='activeWorld')return typeof activeWorld!=='undefined'?activeWorld:null;
+  if(name==='activeEncyclopedia')
+   return typeof activeEncyclopedia!=='undefined'?activeEncyclopedia:null;
+ }catch(e){}
+ return null;
+}
+function findItem(list,id){
+ if(!Array.isArray(list)||!id)return null;
+ for(var i=0;i<list.length;i++)if(list[i]&&list[i].id===id)return list[i];
+ return null;
+}
+function upperName(item,fallback){
+ var name=item&&(item.name||item.title);
+ return String(name||fallback||'').toUpperCase();
+}
+function guardPageFor(area){
+ if(!area)return 'worlds';
+ if(area.page)return area.page;
+ return {book:'books',cp:'cpbooks',role:'roles',encyclopedia:'roles',
+  world:'worlds',organization:'organizations',folder:'worlds',
+  article:'editor'}[area.kind]||'worlds';
+}
+function makeArea(kind,id,label,page){
+ var area={kind:kind,id:id||null,label:String(label||'世界織卷')};
+ if(page)area.page=page;
+ area.guardPage=guardPageFor(area);
+ return area;
+}
+function validArea(area){
+ return !!(area&&typeof area==='object'&&area.kind&&area.label);
+}
+function cloneArea(area){
+ if(!validArea(area))return null;
+ return makeArea(area.kind,area.id||null,area.label,area.page||null);
+}
+// 從非文章頁的路徑記下「目前區域」，文章從這裡開就顯示這裡。
+function areaFromSegments(segments){
+ var state={};
+ try{state=history.state||{};}catch(e){}
+ if(segments[0]==='WORLD FOLDER'){
+  return makeArea('folder',state.view==='folder'?state.id:null,segments[1]);
+ }
+ if(segments.length>=3){
+  var label=segments[3]==='DETAILS'?segments[2]:segments.slice(2).join(' / ');
+  if(segments[1]==='BOOKS')
+   return makeArea('book',state.view==='book'?state.id:globalId('activeBook'),label);
+  if(segments[1]==='CP DATABASE')
+   return makeArea('cp',state.view==='cp'?state.id:globalId('activeBook'),label);
+  if(segments[1]==='WORLDS')
+   return makeArea('world',state.view==='world'?state.id:globalId('activeWorld'),label);
+  if(segments[1]==='ORGANIZATIONS')
+   return makeArea('organization',
+    state.view==='business'?state.id:globalId('activeWorld'),label);
+  if(segments[1]==='CHARACTERS'){
+   if(state.view==='characterprofile'||state.view==='encyclopediaEntry')
+    return makeArea('encyclopedia',state.id||globalId('activeEncyclopedia'),label);
+   if(state.view==='role')
+    return makeArea('role',state.id||globalId('activeRole'),label);
+   if(globalId('activeEncyclopedia'))
+    return makeArea('encyclopedia',globalId('activeEncyclopedia'),label);
+   return makeArea('role',globalId('activeRole'),label);
+  }
+  return makeArea('back',null,label);
+ }
+ var page=PAGE_MAP[segments[1]]||state.page||null;
+ if(page)return makeArea('page',null,CATEGORY_LABEL[page]||segments[1],page);
+ return makeArea('back',null,segments[1]||segments[0]);
+}
+// 重新整理直接回到文章、沒有開啟處時，依文章所屬區域還原第二段。
+function deriveArticleArea(articleId,title){
+ var data=getDb(),article=null;
+ if(data){
+  article=findItem(data.articles,articleId);
+  if(!article&&title){
+   var wanted=String(title).toUpperCase();
+   article=(data.articles||[]).filter(function(a){
+    return a&&String(a.title||'未命名文章').toUpperCase()===wanted;
+   })[0]||null;
+  }
+ }
+ if(data&&article){
+  var folder=findItem(data.folders,article.folderId);
+  if(article.characterprofileId){
+   var entry=findItem(data.encyclopediaEntries,article.characterprofileId);
+   if(entry)return makeArea('encyclopedia',entry.id,upperName(entry,'未命名角色'));
+  }
+  if(article.roleId){
+   var role=findItem(data.roles,article.roleId);
+   if(role)return makeArea('role',role.id,upperName(role,'未命名角色'));
+  }
+  var bookId=article.cpId||article.bookId;
+  if(bookId){
+   var book=findItem(data.books,bookId);
+   if(book)return makeArea(book.cpDatabase||article.cpId?'cp':'book',
+    book.id,upperName(book,book.cpDatabase?'未命名 CP':'未命名書籍'));
+  }
+  var worldId=article.worldId||(folder&&folder.worldId);
+  if(worldId){
+   var world=findItem(data.worlds,worldId);
+   if(world)return makeArea(world.kind==='organization'?'organization':'world',
+    world.id,upperName(world,'未命名世界'));
+  }
+  if(folder){
+   var area=makeArea('folder',folder.id,upperName(folder,'未命名資料夾'));
+   if(folder.cpId)area.guardPage='cpbooks';
+   else if(folder.bookId)area.guardPage='books';
+   else if(folder.roleId||folder.characterprofileId)area.guardPage='roles';
+   return area;
+  }
+ }
+ var state={};
+ try{state=history.state||{};}catch(e){}
+ if(data){
+  var activeEntry=findItem(data.encyclopediaEntries,
+   state.activeEncyclopedia||globalId('activeEncyclopedia'));
+  if(activeEntry)
+   return makeArea('encyclopedia',activeEntry.id,upperName(activeEntry,'未命名角色'));
+  var activeRoleItem=findItem(data.roles,state.activeRole||globalId('activeRole'));
+  if(activeRoleItem)
+   return makeArea('role',activeRoleItem.id,upperName(activeRoleItem,'未命名角色'));
+  var activeBookItem=findItem(data.books,state.activeBook||globalId('activeBook'));
+  if(activeBookItem)
+   return makeArea(activeBookItem.cpDatabase?'cp':'book',activeBookItem.id,
+    upperName(activeBookItem,'未命名書籍'));
+  var activeWorldItem=findItem(data.worlds,state.activeWorld||globalId('activeWorld'));
+  if(activeWorldItem)
+   return makeArea(activeWorldItem.kind==='organization'?'organization':'world',
+    activeWorldItem.id,upperName(activeWorldItem,'未命名世界'));
+ }
+ return makeArea('page',null,'世界織卷','worlds');
+}
+function currentArticleId(){
+ try{
+  var state=history.state;
+  if(state&&state.view==='editor'&&state.id)return state.id;
+ }catch(e){}
+ return null;
+}
+function storedArticleArea(articleId){
+ try{
+  var state=history.state;
+  if(state&&state.view==='editor'&&(!articleId||state.id===articleId))
+   return cloneArea(state.wywArticleArea);
+ }catch(e){}
+ return null;
+}
+function storeArticleArea(articleId,area){
+ try{
+  var state=history.state;
+  if(!state||state.view!=='editor'||(articleId&&state.id!==articleId))return;
+  if(validArea(state.wywArticleArea))return;
+  var next={};
+  Object.keys(state).forEach(function(k){next[k]=state[k];});
+  next.wywArticleArea=cloneArea(area);
+  history.replaceState(next,'',location.href);
+ }catch(e){}
+}
+function callGlobal(name){
+ var fn=null;
+ try{fn=window[name];}catch(e){}
+ if(typeof fn==='function'){fn();return true;}
+ return false;
+}
+function navigateArea(area){
+ if(!validArea(area)){scrollTop();return;}
+ // B 不開放圖片圖庫／調色工坊／回收桶，區域段點了只回頂部
+ if(isViewer()&&area.kind==='page'&&
+    (area.page==='gallery'||area.page==='palette'||area.page==='trash')){
+  scrollTop();return;
+ }
+ try{
+  if(area.kind==='page'){
+   if(area.page==='trash'){if(callGlobal('renderTrash')){scrollTop();return;}}
+   else if(typeof window.go==='function'){window.go(area.page);return;}
+  }else if(area.kind==='book'||area.kind==='cp'){
+   try{activeBook=area.id;}catch(e){window.activeBook=area.id;}
+   if(callGlobal('renderBook'))return;
+  }else if(area.kind==='role'){
+   try{activeRole=area.id;}catch(e){window.activeRole=area.id;}
+   if(callGlobal('renderRole')){scrollTop();return;}
+  }else if(area.kind==='encyclopedia'){
+   try{activeEncyclopedia=area.id;}catch(e){window.activeEncyclopedia=area.id;}
+   try{encyclopediaEditing=false;}catch(e){window.encyclopediaEditing=false;}
+   if(callGlobal('renderEncyclopediaEntry')){scrollTop();return;}
+  }else if(area.kind==='world'||area.kind==='organization'){
+   try{activeWorld=area.id;}catch(e){window.activeWorld=area.id;}
+   var data=getDb(),world=data?findItem(data.worlds,area.id):null;
+   if(world)world.profileEditing=false;
+   if(callGlobal('renderWorld')){scrollTop();return;}
+  }else if(area.kind==='folder'&&area.id){
+   if(typeof window.renderFolder==='function'){
+    window.renderFolder(area.id);scrollTop();return;
+   }
+  }else if(area.kind==='article'&&area.id){
+   if(typeof window.openArticle==='function'){
+    window.openArticle(area.id,true);return;
+   }
+  }
+ }catch(e){}
+ // 找不到對應渲染函式時，退回文章頁原本的返回按鈕
+ var back=document.getElementById('backArticle');
+ if(back){back.click();return;}
+ scrollTop();
+}
+function navigate(index,segments,area){
  if(index<=0)return; // 第一段裝飾不可點（根本不做成按鈕，雙保險）
+ if(segments[0]==='ARTICLE'){
+  if(index===1){navigateArea(area);return;} // 第二段區域：回開文章的區域
+  scrollTop();return; // 第三段文章標題是目前頁：回頂部
+ }
  if(index===1){
   var target=PAGE_MAP[segments[1]];
   // 第二段列表名＋後面有名稱段：跳回列表頁（B 不開放圖庫/調色工坊）
@@ -5347,16 +5575,52 @@ function navigate(index,segments){
  }
  scrollTop(); // 名稱段／DETAILS 段是目前頁：回頂部
 }
-var rendering=false;
+var rendering=false,lastArea=null,lastAreaRaw='',lastArticle=null;
 function enhance(){
  var crumb=document.getElementById('crumb');
  if(!crumb||rendering)return;
- var raw=crumb.textContent||'';
- if(crumb.dataset.wywCrumbRaw===raw&&crumb.querySelector('.wyw-crumb-link'))return;
+ var raw=String(crumb.textContent||'').trim();
  var segments=parseCrumb(raw);
  if(segments.length<2)return;
+ var isArticle=segments[0]==='ARTICLE';
+ var articleId=isArticle?currentArticleId():null;
+ // 自己拆好的三層路徑會再觸發 MutationObserver：認得已渲染文字就停，
+ // 不要把「區域 / 標題」誤認成新標題重複拆。
+ if(crumb.querySelector('.wyw-crumb-link')&&
+    crumb.dataset.wywCrumbRendered===raw&&
+    (crumb.dataset.wywCrumbArticleId||'')===(articleId||'')){
+  // 主程式載入前先拆的預設路徑還沒記區域；主程式渲染同一路徑時補記，
+  // 之後從這裡開文章才顯示正確區域（重新整理直達文章則不誤記迎賓頁）。
+  if(!isArticle&&lastAreaRaw!==raw&&getDb()){
+   // 迎賓頁沒有文章入口，不記成開啟區域：重新整理直達文章時
+   // 主程式會先渲染迎賓頁，不能因此把區域誤記成夢之開端。
+   lastArea=segments[1]==='HOME'?null:areaFromSegments(segments);
+   lastAreaRaw=raw;lastArticle=null;
+  }
+  return;
+ }
+ var area=null;
+ if(isArticle){
+  var title=segments[1];
+  area=storedArticleArea(articleId);
+  if(!area&&lastArticle&&lastArticle.id&&articleId&&
+     lastArticle.id!==articleId){
+   // 從另一篇文章裡開這篇：上一層就是前一篇文章
+   area=makeArea('article',lastArticle.id,lastArticle.title);
+  }
+  if(!area&&lastArea)area=cloneArea(lastArea);
+  if(!area)area=deriveArticleArea(articleId,title);
+  storeArticleArea(articleId,area);
+  segments=['ARTICLE',area.label,title];
+  lastArticle={id:articleId,title:title};
+ }else if(getDb()){
+  lastArea=segments[1]==='HOME'?null:areaFromSegments(segments);
+  lastAreaRaw=raw;lastArticle=null;
+ }
  rendering=true;
  crumb.dataset.wywCrumbRaw=raw;
+ crumb.dataset.wywCrumbRendered=segments.join(' / ');
+ crumb.dataset.wywCrumbArticleId=articleId||'';
  crumb.textContent='';
  segments.forEach(function(segment,index){
   if(index>0){
@@ -5371,20 +5635,28 @@ function enhance(){
   }
   var btn=document.createElement('button');
   btn.type='button';btn.className='wyw-crumb-link';
+  if(isArticle&&index===1)btn.className+=' wyw-crumb-area';
+  if(index===segments.length-1)btn.className+=' wyw-crumb-current';
   btn.textContent=segment;
   btn.dataset.wywCrumbIndex=String(index);
-  var target=index===1?PAGE_MAP[segment]:null;
-  if(target&&segments.length>2){
-   // data-page 讓文章未保存守衛也攔得住路徑跳頁（比照側邊欄菜單）
-   btn.setAttribute('data-page',target);
-   btn.setAttribute('aria-label','前往'+(LIST_LABEL[target]||segment));
-  }else if(index===2&&segments.length>3&&segments[3]==='DETAILS'){
-   btn.setAttribute('aria-label','前往'+segment+'角色管理頁');
+  if(isArticle&&index===1){
+   // data-page 讓文章未保存守衛也攔得住區域跳頁（比照側邊欄菜單）；
+   // 按鈕本身沒有被主程式綁 go()，保存後守衛重按仍走 navigateArea。
+   btn.setAttribute('data-page',area.guardPage||guardPageFor(area));
+   btn.setAttribute('aria-label','前往'+segment);
   }else{
-   btn.setAttribute('aria-current','page');
-   btn.setAttribute('aria-label',segment+'（目前頁面，點按回到頂部）');
+   var target=!isArticle&&index===1?PAGE_MAP[segment]:null;
+   if(target&&segments.length>2){
+    btn.setAttribute('data-page',target);
+    btn.setAttribute('aria-label','前往'+(LIST_LABEL[target]||segment));
+   }else if(index===2&&segments.length>3&&segments[3]==='DETAILS'){
+    btn.setAttribute('aria-label','前往'+segment+'角色管理頁');
+   }else{
+    btn.setAttribute('aria-current','page');
+    btn.setAttribute('aria-label',segment+'（目前頁面，點按回到頂部）');
+   }
   }
-  btn.addEventListener('click',function(){navigate(index,segments);});
+  btn.addEventListener('click',function(){navigate(index,segments,area);});
   crumb.appendChild(btn);
  });
  rendering=false;
@@ -5397,7 +5669,10 @@ function start(){
    .observe(crumb,{childList:true,characterData:true,subtree:true});
  }
 }
-window.__wywCrumbNav={parse:parseCrumb,navigate:navigate,enhance:enhance};
+window.__wywCrumbNav={parse:parseCrumb,navigate:navigate,enhance:enhance,
+ areaFromSegments:areaFromSegments,deriveArticleArea:deriveArticleArea,
+ navigateArea:navigateArea,
+ lastArea:function(){return cloneArea(lastArea);}};
 if(document.readyState==='loading')
  document.addEventListener('DOMContentLoaded',start);else start();
 })();
@@ -5607,7 +5882,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='296dc0bcf839';
+var BUILD_STAMP='ca6127f4eba1';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
