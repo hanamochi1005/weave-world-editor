@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="cd565175a989">
+<meta name="wyw-build" content="941bcc3e75e8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6429,7 +6429,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='cd565175a989';
+var BUILD_STAMP='941bcc3e75e8';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7731,7 +7731,7 @@ const hostEl=$('#encySupplementFields');if(!hostEl)return;hostEl.querySelectorAl
   $('#encyDelete').onclick=()=>showConfirmDialog('刪除角色',`確定要刪除角色「${entry.name}」嗎？`,()=>{db.encyclopediaEntries=db.encyclopediaEntries.filter(x=>x.id!==entry.id);persist();go('roles')});
 $('#encyExportSite').onclick=()=>exportCharacterProfile(entry,'characterprofile').catch(error=>{console.error('匯出網站失敗',error);alert('匯出網站失敗，請稍後再試。')}); $('#encyEditSections').onclick=()=>openSectionVisDialog('character',entry);
  }else{
-  $('#encyWorldTagsBtn')?.addEventListener('click',()=>openEntryWorldTags(entry));
+  $('#encyWorldTagsBtn')?.addEventListener('click',()=>{if(saveEncyclopediaEntry(true))openEntryWorldTags(entry)});
   $('#encyImageInline')?.addEventListener('input',()=>{const url=String($('#encyImageInline').value||'').trim(),image=$('.encyclopedia-infobox-image');if(image)image.innerHTML=/^https?:\/\//i.test(url)?`<img src="${esc(url)}" alt="${esc(entry.name||'角色圖片')}">`:'<span class="default-cover-icon" aria-hidden="true"></span>'});
   const rerenderInfo=()=>{info.forEach((item,i)=>{const l=$(`[data-ency-label="${i}"]`);if(l)item.label=String(l.value);if(item.type!=='category')item.value=collectCharInfoValue(item,i)});renderEncyclopediaEntry()};
   $('#encyAddInfo').onclick=()=>{info.push({id:id(),type:'field',label:'',value:''});renderEncyclopediaEntry()};
@@ -7783,13 +7783,14 @@ $('#encyExportSite').onclick=()=>exportCharacterProfile(entry,'characterprofile'
   const encSetQuickbar=()=>{const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),bar=$('#encyMobileQuickbar'),desktop=$('#encyDesktopQuickbar');if(desktop)desktop.hidden=mobile;if(bar){bar.classList.toggle('is-visible',mobile);const vv=window.visualViewport,keyboard=!!(mobile&&vv&&vv.height<window.innerHeight*.82);bar.classList.toggle('keyboard-open',keyboard);bar.style.bottom=keyboard?Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px':'0px'}};
   encDrawQuickbar();encSetQuickbar();window.addEventListener('resize',encSetQuickbar);window.visualViewport?.addEventListener('resize',encSetQuickbar);window.visualViewport?.addEventListener('scroll',encSetQuickbar);
   $('#encyCancel').onclick=()=>{encyclopediaEditing=false;renderEncyclopediaEntry()};
-  $('#encySave').onclick=()=>{
-   const name=$('#encyName').value.trim();if(!name){showNotice('角色名稱不能留白。');return}
+  const saveEncyclopediaEntry=(stayEditing=false)=>{
+   const name=$('#encyName').value.trim();if(!name){showNotice('角色名稱不能留白。');return false}
    info.forEach((item,i)=>{if(item.type==='alias'||item.type==='realname'){item.label=item.type==='alias'?'別名':'本名';item.value=String($(`[data-ency-value="${i}"]`)?.value||'').trim()}else if(item.type==='affiliation'){item.affiliationKind=String($(`[data-ency-aff-kind="${i}"]`)?.value||item.affiliationKind||'勢力');item.affiliationOther=String($(`[data-ency-aff-other="${i}"]`)?.value??item.affiliationOther??'').trim();item.label=affiliationLabel(item);item.value=String($(`[data-ency-value="${i}"]`)?.value||'').trim()}else if(CHAR_INFO_DEDICATED[item.type]){item.label=CHAR_INFO_DEDICATED[item.type];item.value=collectCharInfoValue(item,i).trim()}else{item.label=String($(`[data-ency-label="${i}"]`)?.value||'').trim();if(item.type==='field')item.value=String($(`[data-ency-value="${i}"]`)?.value||'').trim()}});
    entry.name=name;const aliasItem=info.find(x=>x.type==='alias');entry.alias=aliasItem?String(aliasItem.value||'').trim():'';entry.summary=$('#encySummary').value.trim();entry.image=String($('#encyImageInline')?.value||'').trim();entry.infoBoxTitle=$('#encyInfoBoxTitle').value.trim();entry.content=$('#encyContent').value;if(supplementEditing){entry.supplementTitle=String($('#encySupplementTitle')?.value||'').trim()||'補充資料';entry.supplementText=String($('#encySupplementText')?.value||'');entry.supplementInfo=[...document.querySelectorAll('#encySupplementFields [data-supp-row]')].map(r=>({type:r.dataset.suppRow,label:String(r.querySelector('[data-supp-label]')?.value||'').trim(),value:String(r.querySelector('[data-supp-value]')?.value||'').trim()})).filter(x=>x.label||x.value);}db.settings.quickbarItems=encQuickbarItems;entry.info=info.filter(x=>x.type==='alias'||x.type==='realname'||x.label||x.type==='field'&&x.value);entry.updated=now();
-   if(entry.image&&!/^https?:\/\//i.test(entry.image)){showNotice('圖片網址請使用 http:// 或 https:// 開頭。');return}
-   persist();encyclopediaEditing=false;renderEncyclopediaEntry();
+   if(entry.image&&!/^https?:\/\//i.test(entry.image)){showNotice('圖片網址請使用 http:// 或 https:// 開頭。');return false}
+   persist();if(stayEditing)return true;encyclopediaEditing=false;renderEncyclopediaEntry();return true;
   };
+  $('#encySave').onclick=()=>saveEncyclopediaEntry(false);
  }
 }
 function deleteManagedArticle(articleId,rerender){
