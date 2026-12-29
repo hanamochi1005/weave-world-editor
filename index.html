@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b50ca75b5bf1">
+<meta name="wyw-build" content="e26c868a4da9">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5341,6 +5341,29 @@ html body .quickbar-drawer-back .quickbar-top-close{
 @media(max-width:820px){
  html body .quickbar-drawer-back #modalTitle{left:16px!important}
 }
+/* 文章閱讀模式不顯示工具列（造物主 2026-12-29 截圖指出：閱讀模式
+   還看得到電腦版工具列）：原程式只藏 .toolbar，電腦版工具列是
+   .desktop-quickbar、手機版是底部 .mobile-quickbar，都沒被藏。
+   改為閱讀模式一律隱藏兩者，只在編輯模式顯示；A、B、手機電腦都做。 */
+html body .editor-wrap.reading-mode .desktop-quickbar{display:none!important}
+html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important}
+/* 電腦版文章目錄恢復顯示（造物主 2026-12-29 指出不見了）：
+   原程式目錄要文章框右邊空出 205px 以上才顯示，文章框太寬時
+   右邊沒空間、目錄就整塊消失。改為電腦版閱讀模式先把文章框
+   讓出右邊 250px，目錄固定顯示在右邊（226px 寬、與文章框
+   間隔 24px），不蓋住文章；手機版維持原本的目錄按鈕。 */
+@media(min-width:821px){
+ html body .editor-wrap.reading-mode{width:calc(100% - 250px);box-sizing:border-box}
+ html body .editor-wrap.reading-mode #articleToc{
+  display:block!important;position:fixed!important;
+  right:24px!important;left:auto!important;top:92px!important;
+  width:226px!important;max-width:226px!important;
+  max-height:calc(100vh - 116px)!important;overflow-x:hidden!important;
+  overflow-y:auto!important;background:var(--surface)!important;
+  border:1px solid var(--line)!important;border-radius:14px!important;
+  box-shadow:var(--shadow)!important;padding:13px!important;
+  box-sizing:border-box!important;z-index:8!important}
+}
 /* 書籍／CP／角色織譜管理操作補最後更新：比照角色／世界管理操作
    （標題下方一行 muted 小字「最後更新：日期時間」，編輯按鈕列在下方）。
    原程式這兩張 .management-actions-card 只有標題＋編輯按鈕，沒寫
@@ -6211,7 +6234,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='b50ca75b5bf1';
+var BUILD_STAMP='e26c868a4da9';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
