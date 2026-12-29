@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="d1712e1d84b2">
+<meta name="wyw-build" content="d25f7d30a17d">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6428,7 +6428,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='d1712e1d84b2';
+var BUILD_STAMP='d25f7d30a17d';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7410,7 +7410,7 @@ function mergeDefaultCharacterProfileInfo(info){
 }
 function createEncyclopediaEntry(){
  showModal('建立角色',[['name','角色名稱','text'],['image','角色圖片網址（選填）','url']],d=>{
-  const entry={id:id(),name:d.name.trim(),alias:'',summary:'',image:String(d.image||'').trim(),info:defaultCharacterProfileInfo(),content:'## 簡介\n\n在此撰寫角色介紹。\n\n## 外貌\n\n\n## 性格\n\n\n## 經歷\n\n',created:now(),updated:now(),order:(db.encyclopediaEntries||[]).length};
+  const entry={id:id(),name:d.name.trim(),alias:'',summary:'',image:String(d.image||'').trim(),info:defaultCharacterProfileInfo(),content:'## 簡介\n\n在此撰寫角色介紹。\n---\n## 外貌\n\n---\n## 性格\n\n---\n## 經歷',created:now(),updated:now(),order:(db.encyclopediaEntries||[]).length};
   if(!entry.name){showNotice('請輸入角色名稱。');return}
   db.encyclopediaEntries.push(entry);ensureDefaultFolder('characterprofileId',entry.id);ensureProfileFolder(entry.id);persist();activeEncyclopedia=null;encyclopediaEditing=false;render();
  });
