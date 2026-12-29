@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="f76165dc2724">
+<meta name="wyw-build" content="e722c919dbfa">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5390,32 +5390,45 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
    本區塊只在 min-width:1101px 內，不碰手機目錄樣式。 */
 @media(min-width:1101px){
  /* 電腦版所有頁面目錄不撞中間內容（造物主 2026-12-29 指出目錄撞到
-    中間內容，照圖二中間較窄、目錄在右邊不重疊）：上一版 .content
-    維持 max-width:1200px 置中、目錄固定在視窗右邊 229px，視窗不夠寬
-    時兩者必然重疊（例 1440px：內容右緣約 1529px、目錄左緣 1211px）。
-    改為有目錄的頁面（文章／角色／書籍・CP／世界・百業，以 :has
-    偵測該頁目錄元素）中間內容收窄並預留右邊 253px
-    （目錄 205px＋間隔 24px＋右距 24px）：.content 寬
-    min(1200px,100%-253px)、margin-right:253px、margin-left:auto，
-    內容右緣恆在視窗右邊 253px 處，與目錄左緣（100vw-229px）恆隔
-    24px，任何視窗寬度都不重疊；視窗夠寬時內容維持 1200px 上限。
+    中間內容，照圖二中間較窄、目錄在右邊不重疊；同日晚間又指出
+    剛調整完寬度又跑掉、中間又變寬、目錄撞近）：上一版預留只靠
+    :has 偵測目錄元素、且排除 .welcome-mode，只要迎賓樣式殘留
+    （重新整理還原直接進文章／角色頁時發生過）或重繪瞬間 :has
+    沒對上，預留就整條失效，.content 回到 max-width:1200px 置中
+    變寬，固定在右邊的目錄立刻撞近。修穩作法：
+    1) 有目錄頁的預留不再排除 .welcome-mode（有目錄就不是迎賓頁，
+       殘留也不影響）；2) 除 :has 外，下方 wyw-toc-reserve script
+       以 MutationObserver 在 body 加 .wyw-has-toc 雙保險，任一條
+       對上就預留；3) 預留維持右邊 253px（目錄 205px＋間隔
+       24px＋右距 24px），.content 寬 min(1200px,100%-253px)、
+       margin-right:253px，內容右緣恆在可見寬右邊 253px 處，與
+       目錄左緣恆隔 24px（卡片再加 .content 右 padding，間隔更大）；
+    4) 目錄改只用 right:24px 錨定可見右緣，不再用
+       left:calc(100vw-229px)（100vw 含捲軸寬，會把目錄往右推）；
+    5) 內層卡片寬度上限一律 min(1120px,100%) !important，
+       不被原程式或 inline 樣式撐出 .content。
     沒有目錄的菜單分頁不套用、維持原本置中寬度。整個 .content 一起
     讓位，補充資料／角色關係／管理操作等同層區塊左右邊緣一致對齊。
     原程式 JS 的 available 檢查（內容框右邊空出 >=205px）也會通過。 */
  html body:not(.welcome-mode) .content{
   width:auto;max-width:1200px;
   margin-left:auto;margin-right:auto;box-sizing:border-box}
- html body:not(.welcome-mode):has(#articleToc,#encyDetailToc,#bookDetailToc,#worldProfileToc) .content{
+ html body:has(#articleToc,#encyDetailToc,#bookDetailToc,#worldProfileToc) .content,
+ html body.wyw-has-toc .content{
   width:min(1200px,calc(100% - 253px))!important;
   max-width:1200px!important;
   margin-left:auto!important;margin-right:253px!important;
   box-sizing:border-box!important}
  html body .editor-wrap,
- html body .ency-detail-wrap{
-  width:auto;max-width:1120px;
-  margin-left:auto;margin-right:auto;box-sizing:border-box}
- /* 四種目錄一律固定在右邊空位（左緣 100vw-229px、寬 205px、右距
-    24px），!important 蓋過原程式 JS 寫的 inline left（JS 以內容框
+ html body .ency-detail-wrap,
+ html body .encyclopedia-entry-shell,
+ html body .ency-management-section,
+ html body .management-actions-card{
+  width:auto!important;max-width:min(1120px,100%)!important;
+  margin-left:auto!important;margin-right:auto!important;
+  box-sizing:border-box!important}
+ /* 四種目錄一律固定在右邊空位（寬 205px、右距 24px，只用 right
+    錨定），!important 蓋過原程式 JS 寫的 inline left（JS 以內容框
     右邊+24px 定位、並 clamp 到 innerWidth-220，內容太寬時會把目錄
     壓進內容裡）；top 仍由 JS 依標題位置設定。文章目錄維持只在閱讀
     模式顯示；角色／書籍・CP／世界・百業目錄只在 JS 加上
@@ -5426,7 +5439,7 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
  html body #worldProfileToc.is-visible{
   display:block!important;visibility:visible!important;
   position:fixed!important;
-  right:24px!important;left:calc(100vw - 229px)!important;top:92px;
+  right:24px!important;left:auto!important;top:92px;
   width:205px!important;max-width:205px!important;
   max-height:calc(100vh - 116px)!important;overflow-x:hidden!important;
   overflow-y:auto!important;background:transparent!important;
@@ -5493,6 +5506,39 @@ html body .article-privacy-group input{flex:1 1 auto;min-width:0;width:auto;box-
 #crumb .wyw-crumb-area{flex:0 1 auto;max-width:34%}
 #crumb .wyw-crumb-current{flex:1 1 auto}
 </style>
+<script id="wyw-toc-reserve">
+(function(){
+'use strict';
+// 電腦版目錄預留雙保險（造物主 2026-12-29 晚間指出寬度又跑掉）：
+// CSS :has 之外，偵測四種目錄元素是否存在，在 body 加 .wyw-has-toc，
+// 上方預留規則任一條對上就套用，不因重繪或迎賓樣式殘留失效。
+// 只切換 class，不改內容；手機版 CSS 本來就不套用預留。
+var SEL='#articleToc,#encyDetailToc,#bookDetailToc,#worldProfileToc';
+var scheduled=false;
+function sync(){
+ scheduled=false;
+ if(!document.body)return;
+ document.body.classList.toggle('wyw-has-toc',
+  !!document.querySelector(SEL));
+}
+function schedule(){
+ if(scheduled)return;scheduled=true;
+ if(window.requestAnimationFrame)requestAnimationFrame(sync);
+ else setTimeout(sync,0);
+}
+if(document.body){
+ sync();
+ new MutationObserver(schedule).observe(document.body,
+  {childList:true,subtree:true});
+}else{
+ document.addEventListener('DOMContentLoaded',function(){
+  sync();
+  new MutationObserver(schedule).observe(document.body,
+   {childList:true,subtree:true});
+ });
+}
+})();
+</script>
 <script id="wyw-native-dialog">
 (function(){
 'use strict';
@@ -6305,7 +6351,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='f76165dc2724';
+var BUILD_STAMP='e722c919dbfa';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
