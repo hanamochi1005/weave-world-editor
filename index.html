@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="ceb616d25c72">
+<meta name="wyw-build" content="252a7c9f3b83">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3756,6 +3756,17 @@ html body .palette-card .palette-row button{flex:1 1 0!important;min-width:0}
 .desktop-quickbar{position:sticky;top:72px;z-index:3}
 .ency-editor-frame>.desktop-quickbar{border-radius:14px 14px 0 0}
 }
+/* 電腦版添加項目放回工具列菜單（造物主 2026-12-29 指定比照手機版）：
+   手機版添加圖片／網址／收納區塊／顏色文字在底部工具列 ☰「快捷工具
+   菜單」裡（.quickbar-action-hide-desktop 四項），編輯區的 #insertTools
+   按鈕列在手機版隱藏；原程式電腦版相反——菜單四項被隱藏、按鈕列
+   顯示在編輯區。改為電腦版與手機版相同位置：☰ 菜單四項顯示、
+   #insertTools 按鈕列隱藏（按鈕留在 DOM，菜單項目點擊時仍觸發它們，
+   插入邏輯與正文／正文二作用區塊不變）。只進 A，B 唯讀不顯示工具列。 */
+@media(min-width:821px){
+html body #insertTools{display:none!important}
+html body .quickbar-settings-list>.quickbar-action-hide-desktop{display:block!important}
+}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -6034,7 +6045,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='ceb616d25c72';
+var BUILD_STAMP='252a7c9f3b83';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
