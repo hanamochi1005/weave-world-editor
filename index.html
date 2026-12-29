@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b9dc0d857653">
+<meta name="wyw-build" content="e5b9504b305f">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5331,6 +5331,24 @@ new MutationObserver(enhance).observe(document.body,
 #articleTitleLock .wyw-lock-ico svg{width:17px;height:20px}
 #wywUnlockDialog h3 .wyw-lock-ico{width:17px;height:20px;margin-right:6px;vertical-align:middle}
 #wywUnlockDialog h3 .wyw-lock-ico svg{width:17px;height:20px}
+/* 手機版鎖圖示與電腦版完全一致（造物主 2026-12-29 回報電腦版看到
+   新鎖、手機版沒有變）：手機明確再定一次尺寸與粗線 2.6，
+   不讓手機版任何 svg 規則把鎖縮小或變細，A、B 都套用。 */
+@media(max-width:820px){
+ .wyw-lock-ico{width:15px;height:18px}
+ .wyw-lock-ico svg{width:15px;height:18px;stroke-width:2.6!important}
+ #articleTitleLock .wyw-lock-ico{width:17px;height:20px}
+ #articleTitleLock .wyw-lock-ico svg{width:17px;height:20px;stroke-width:2.6!important}
+ #wywUnlockDialog h3 .wyw-lock-ico{width:17px;height:20px}
+ #wywUnlockDialog h3 .wyw-lock-ico svg{width:17px;height:20px;stroke-width:2.6!important}
+ /* 不公開 NO 圖示手機版同樣明確再定一次（造物主 2026-12-29 補充
+    手機版沒看到不公開圖示）：尺寸與粗線與電腦版一致，不被手機版
+    svg 規則縮小或變細；只出現在 A，B 沒有不公開文章。 */
+ .wyw-no-ico{width:16px;height:16px}
+ .wyw-no-ico svg{width:16px;height:16px;stroke-width:2.6!important}
+ #articleTitlePrivate .wyw-no-ico{width:18px;height:18px}
+ #articleTitlePrivate .wyw-no-ico svg{width:18px;height:18px;stroke-width:2.6!important}
+}
 /* 不公開 NO 禁止圖示（造物主 2026-12-29 參考圖）：去背透明底、
    圓圈/斜線/NO 字都是 currentColor，顏色用主題 --accent 跟著變色。
    尺寸與對齊比照鎖圖示：列表標題前 16px，文章頁標題 18px。 */
@@ -6440,7 +6458,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='b9dc0d857653';
+var BUILD_STAMP='e5b9504b305f';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6569,8 +6587,10 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   // 新版 SW 接管時重新檢查線上版本戳：index 已是最新就不跳窗（避免
   // 只更新 sw.js 時打斷編輯），index 是舊的才跳小窗問是否更新。
   // 舊版固定用 'sw-controllerchange' 當記錄鍵，同一分頁第二次更新就
-  // 被 sessionStorage 擋住不再重載，一併改掉。首次安裝不檢查。
-  if(hadController)checkProgramUpdate();
+  // 被 sessionStorage 擋住不再重載，一併改掉。首次安裝也檢查：
+  // 手機版可能先用舊快取開站（造物主 2026-12-29 回報電腦版已更新、
+  // 手機版鎖圖示沒變），index 是舊的就要跳更新小窗，不能漏掉。
+  checkProgramUpdate();
  });
  window.addEventListener('load',function(){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
@@ -6583,6 +6603,17 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
    document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='visible')poke();
    });
+   // 手機版從背景／安裝版 App 回到前景常走 pageshow（bfcache 還原）
+   // 或 focus，不一定觸發 load／visibilitychange：這幾種回到前景的
+   // 時機都檢查更新，手機版才不會一直停在舊版（造物主 2026-12-29
+   // 回報電腦版看到新鎖、手機版沒有變）。bfcache 還原視同重新開啟，
+   // 先前按過「稍後」的同一版也重新提醒一次。
+   window.addEventListener('pageshow',function(e){
+    if(e&&e.persisted)promptedStamp=null;
+    poke();
+   });
+   window.addEventListener('focus',poke);
+   window.addEventListener('online',poke);
    // 頁面開著時也偵測得到更新：每 60 秒檢查一次（小窗不擋操作，
    // 按稍後同一版不重跳，不會一直吵）
    setInterval(poke,60000);
@@ -6594,6 +6625,12 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
   document.addEventListener('visibilitychange',function(){
    if(document.visibilityState==='visible')checkProgramUpdate();
   });
+  window.addEventListener('pageshow',function(e){
+   if(e&&e.persisted)promptedStamp=null;
+   checkProgramUpdate();
+  });
+  window.addEventListener('focus',checkProgramUpdate);
+  window.addEventListener('online',checkProgramUpdate);
   setInterval(checkProgramUpdate,60000);
  });
 }
