@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="87b8f8d9da75">
+<meta name="wyw-build" content="ceb616d25c72">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3744,6 +3744,18 @@ html.welcome-mode .content {
    同規則套用後維持一致。B 調色工坊本來就隱藏，此層只進 A。 */
 html body .palette-card .palette-row{width:100%;box-sizing:border-box}
 html body .palette-card .palette-row button{flex:1 1 0!important;min-width:0}
+/* 電腦版文章工具列固定（造物主 2026-12-29 截圖：往下滑工具列被捲走吃掉）：
+   .desktop-quickbar 改 sticky，停在頂欄（72px）下方，編輯正文或正文二
+   往下滑都看得到、按得到。sticky 會被祖先 overflow:hidden 廢掉，
+   編輯卡片 .editor-wrap 與 .ency-editor-frame 原本 overflow:hidden，
+   電腦版改 overflow:visible 才黏得住（閱讀模式本來就 visible）；
+   手機版不套用（max-width:820px 本來就隱藏電腦版工具列、底部工具列
+   維持原樣）。z-index 3 低於頂欄、不蓋菜單與彈窗。 */
+@media(min-width:821px){
+.editor-wrap:not(.reading-mode),.ency-editor-frame{overflow:visible}
+.desktop-quickbar{position:sticky;top:72px;z-index:3}
+.ency-editor-frame>.desktop-quickbar{border-radius:14px 14px 0 0}
+}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -6022,7 +6034,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='87b8f8d9da75';
+var BUILD_STAMP='ceb616d25c72';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
