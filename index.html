@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="e722c919dbfa">
+<meta name="wyw-build" content="365100958eea">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5400,9 +5400,15 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
        殘留也不影響）；2) 除 :has 外，下方 wyw-toc-reserve script
        以 MutationObserver 在 body 加 .wyw-has-toc 雙保險，任一條
        對上就預留；3) 預留維持右邊 253px（目錄 205px＋間隔
-       24px＋右距 24px），.content 寬 min(1200px,100%-253px)、
-       margin-right:253px，內容右緣恆在可見寬右邊 253px 處，與
-       目錄左緣恆隔 24px（卡片再加 .content 右 padding，間隔更大）；
+       24px＋右距 24px），但左緣必須與沒有目錄的列表頁對齊
+       （造物主 2026-12-29 指出點進詳情頁中間內容偏左、與列表頁
+       不一致，其他頁與文章都一樣）：列表頁 .content 是
+       max-width:1200px 置中，左緣在 (100%-1200px)/2（主區比
+       1200px 窄時為 0）；詳情頁 margin-left 用同一個值、只從
+       右邊縮寬，寬 = min(1200px, 100%-253px-左緣)，內容右緣
+       恆不超過可見寬右邊 253px 處，與目錄左緣至少隔 24px
+       （卡片再加 .content 右 padding，間隔更大），左緣則與
+       列表頁同一條線、不偏左；
     4) 目錄改只用 right:24px 錨定可見右緣，不再用
        left:calc(100vw-229px)（100vw 含捲軸寬，會把目錄往右推）；
     5) 內層卡片寬度上限一律 min(1120px,100%) !important，
@@ -5415,9 +5421,10 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
   margin-left:auto;margin-right:auto;box-sizing:border-box}
  html body:has(#articleToc,#encyDetailToc,#bookDetailToc,#worldProfileToc) .content,
  html body.wyw-has-toc .content{
-  width:min(1200px,calc(100% - 253px))!important;
+  width:min(1200px,calc(100% - 253px - max(0px,calc((100% - 1200px) / 2))))!important;
   max-width:1200px!important;
-  margin-left:auto!important;margin-right:253px!important;
+  margin-left:max(0px,calc((100% - 1200px) / 2))!important;
+  margin-right:auto!important;
   box-sizing:border-box!important}
  html body .editor-wrap,
  html body .ency-detail-wrap,
@@ -6351,7 +6358,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='e722c919dbfa';
+var BUILD_STAMP='365100958eea';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
