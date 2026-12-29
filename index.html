@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="b532a1051643">
+<meta name="wyw-build" content="548a0a2e7f70">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5357,7 +5357,13 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
    目錄固定顯示在右邊（205px 寬、原程式寬度），不蓋住內容；讓出空間後
    JS 的 available 檢查也會通過、is-visible 正常加上。文章目錄
    維持原設計只在閱讀模式顯示；手機／平板（<=1100px）維持原本
-   的目錄按鈕，不受影響。A、B 都做。 */
+   的目錄按鈕，不受影響。A、B 都做。
+   電腦目錄與手機目錄分開、不要混（造物主 2026-12-29 指定，
+   參考 WEAVE_WORLD_v869.html）：電腦版（>1100px）是右側無框列表
+   ——透明底、無外框圓角陰影，只留左邊一條分隔線，標題與項目
+   直接排在頁面底色上（圖二）；圖一那種卡片款是手機目錄
+   （.mobile-open 彈出卡），只留給手機版，電腦版不可套用。
+   本區塊只在 min-width:1101px 內，不碰手機目錄樣式。 */
 @media(min-width:1101px){
  html body .content:has(.ency-detail-wrap,.editor-wrap.reading-mode){
   max-width:none;padding-right:24px}
@@ -5372,9 +5378,10 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
   right:24px!important;left:auto!important;top:92px;
   width:205px!important;max-width:205px!important;
   max-height:calc(100vh - 116px)!important;overflow-x:hidden!important;
-  overflow-y:auto!important;background:var(--surface)!important;
-  border:1px solid var(--line)!important;border-radius:14px!important;
-  box-shadow:var(--shadow)!important;padding:13px!important;
+  overflow-y:auto!important;background:transparent!important;
+  border:none!important;border-left:1px solid var(--line)!important;
+  border-radius:0!important;box-shadow:none!important;
+  padding:4px 0 8px 16px!important;
   box-sizing:border-box!important;z-index:8!important}
 }
 /* 書籍／CP／角色織譜管理操作補最後更新：比照角色／世界管理操作
@@ -6247,7 +6254,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='b532a1051643';
+var BUILD_STAMP='548a0a2e7f70';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
