@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="059ea108f52f">
+<meta name="wyw-build" content="65546581c731">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5974,7 +5974,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='059ea108f52f';
+var BUILD_STAMP='65546581c731';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7911,14 +7911,14 @@ function renderArticleToc(){
  toc._cleanup?.();
  const title=wrap.querySelector('.editor-head'),headings=[...prev.querySelectorAll('h1,h2,h3,h4')].filter(el=>String(el.textContent||'').trim());
  const targets=[];let index=0;
- const add=(el,label,depth=0,level=0)=>{if(!el||!String(label||'').trim())return;el.id=el.id||`article-index-anchor-${index++}`;targets.push({el,label:String(label).trim(),depth,level})};
+ const add=(el,label,depth=0,level=0)=>{if(!el||!String(label||'').trim())return;if(!el.id||targets.some(t=>t.el!==el&&t.el.id===el.id)){do{el.id=`article-index-anchor-${index++}`}while(targets.some(t=>t.el!==el&&t.el.id===el.id))}targets.push({el,label:String(label).trim(),depth,level})};
  add(title,$('#articleTitle')?.value||'文章標題',0);
  headings.forEach(el=>{const lvl=Number(el.tagName[1]);add(el,el.textContent,lvl-1,lvl)});
  ensureMobileTocFab(toc,'article:'+a.id);
  nav.innerHTML=targets.map(({el,label,depth,level})=>`<button type="button" class="ency-detail-toc-link" data-depth="${depth}"${level?` data-heading-level="${level}"`:``} data-article-toc="${esc(el.id)}" title="${esc(label)}">${esc(label)}</button>`).join('')||'<span class="muted">目前沒有可跳轉的段落</span>';
- nav.querySelectorAll('[data-article-toc]').forEach(btn=>btn.addEventListener('click',()=>document.getElementById(btn.dataset.articleToc)?.scrollIntoView({behavior:'smooth',block:'start'})));
+ nav.querySelectorAll('[data-article-toc]').forEach(btn=>btn.addEventListener('click',()=>{btn.blur();document.getElementById(btn.dataset.articleToc)?.scrollIntoView({behavior:'smooth',block:'start'})}));
  let ticking=false;
- const update=()=>{ticking=false;const rect=main.getBoundingClientRect(),frameRect=wrap.getBoundingClientRect(),titleRect=title?.getBoundingClientRect(),available=window.innerWidth-(frameRect.right+24),show=window.innerWidth>1100&&available>=205&&reading;toc.classList.toggle('is-visible',show);if(show){toc.style.left=`${Math.min(frameRect.right+24,window.innerWidth-220)}px`;toc.style.top=`${Math.max(92,Math.min(titleRect?.top??rect.top,window.innerHeight-toc.offsetHeight-20))}px`}let current=targets[0];for(const item of targets){if(item.el.getBoundingClientRect().top<=180)current=item;else break}nav.querySelectorAll('[data-article-toc]').forEach(btn=>btn.classList.toggle('active',btn.dataset.articleToc===current?.el.id))};
+ const update=()=>{ticking=false;const rect=main.getBoundingClientRect(),frameRect=wrap.getBoundingClientRect(),titleRect=title?.getBoundingClientRect(),available=window.innerWidth-(frameRect.right+24),show=window.innerWidth>1100&&available>=205&&reading;toc.classList.toggle('is-visible',show);if(show){toc.style.left=`${Math.min(frameRect.right+24,window.innerWidth-220)}px`;toc.style.top=`${Math.max(92,Math.min(titleRect?.top??rect.top,window.innerHeight-toc.offsetHeight-20))}px`}let currentIndex=targets.length?0:-1,currentTop=-Infinity,nextIndex=-1,nextTop=Infinity;targets.forEach((item,i)=>{const r=item.el.getBoundingClientRect();if(!r.height&&!r.width)return;if(r.top<=180){if(r.top>=currentTop){currentTop=r.top;currentIndex=i}}else if(r.top<nextTop){nextTop=r.top;nextIndex=i}});if(currentTop===-Infinity&&nextIndex>=0)currentIndex=nextIndex;nav.querySelectorAll('[data-article-toc]').forEach((btn,i)=>btn.classList.toggle('active',i===currentIndex))};
  const schedule=()=>{if(ticking)return;ticking=true;requestAnimationFrame(update)};
  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);toc._cleanup=()=>{window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule)};update();
 }
@@ -9056,7 +9056,7 @@ v.querySelectorAll('[data-pal-text]').forEach(el=>el.onchange=()=>{let v2=el.val
 .ency-detail-toc.is-visible{display:block}
 .ency-detail-toc-title{font-size:10px;letter-spacing:.16em;color:var(--accent);font-weight:700;margin:0 0 12px}
 .ency-detail-toc-link{display:block;width:100%;padding:6px 7px;border:0;border-radius:5px;background:transparent;color:var(--muted);text-align:left;font:inherit;font-size:12px;line-height:1.55;overflow-wrap:anywhere;cursor:pointer}
-.ency-detail-toc-link:hover,.ency-detail-toc-link.active{background:var(--surface2);color:var(--ink)}
+.ency-detail-toc-link.active{background:var(--surface2);color:var(--ink)}@media(hover:hover) and (pointer:fine){.ency-detail-toc-link:hover{background:var(--surface2);color:var(--ink)}}.ency-detail-toc-link:focus:not(:focus-visible):not(.active){background:transparent}
 .ency-detail-toc-link[data-depth="1"]{padding-left:20px}.ency-detail-toc-link[data-depth="2"]{padding-left:34px}.ency-detail-toc-link[data-depth="3"]{padding-left:48px}.ency-detail-toc-link[data-depth="0"]{font-weight:650}
 .ency-detail-wrap .encyclopedia-article h1,.ency-detail-wrap .encyclopedia-article h2,.ency-detail-wrap .encyclopedia-infobox{scroll-margin-top:92px}
 @media(max-width:1100px){.ency-detail-toc{display:none!important}}
