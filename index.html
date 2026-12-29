@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="ea9bec9b5901">
+<meta name="wyw-build" content="52e723130dbe">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -44,7 +44,7 @@ html.welcome-mode::-webkit-scrollbar,html.welcome-mode body::-webkit-scrollbar{d
 #encyManagementSection .area-heading-row h2,.book-custom-area-section .area-heading-row h2,#worldManagement .area-heading-row h2,#roleManagement .area-heading-row h2,.area-heading-row h2{font-size:21px} #encyManagementSection .book-folder-name,.related-articles-grouped .book-folder-name,#bookFolders .book-folder-name,#worldFolders .book-folder-name{font-size:1.35em;font-weight:400;font-family:Georgia,"Noto Serif TC",serif} #encyManagementSection .article-row>.left strong,.related-articles-grouped .article-row>.left strong,#bookFolders .article-row>.left strong,#worldFolders .article-row>.left strong{font-size:1.15em!important;font-weight:400!important} html.wyw-has-custom-font #encyManagementSection .article-row>.left strong,html.wyw-has-custom-font .related-articles-grouped .article-row>.left strong,html.wyw-has-custom-font #bookFolders .article-row>.left strong,html.wyw-has-custom-font #worldFolders .article-row>.left strong{font-family:var(--site-font-family,Inter),-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif!important}
 .preview .spoiler,.library-render .spoiler{display:inline-block;background:#777;color:transparent;border-radius:4px;padding:0 .25em;cursor:pointer;user-select:none;transition:background .15s,color .15s}
 .preview .spoiler.revealed,.library-render .spoiler.revealed{background:var(--surface2);color:var(--ink);user-select:text}
-.preview .custom-color{color:var(--swatch-color);font-weight:400}.custom-color{font-weight:400}.custom-color strong,.custom-color b{font-weight:400!important}
+.preview .custom-color{color:var(--swatch-color);font-weight:400}.custom-color{color:var(--swatch-color);font-weight:400}.custom-color .dialogue{color:inherit!important}.custom-color strong,.custom-color b{font-weight:400!important}
 .preview .table-scroll{width:100%;max-width:100%;min-width:0;overflow-x:hidden;margin:14px 0}
 .preview table,.library-render table{border-collapse:collapse;table-layout:fixed;min-width:0;width:100%;max-width:100%;font-size:.94em}
 .preview th,.preview td,.library-render th,.library-render td{border:1px solid var(--line);padding:8px 10px;min-width:0;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
@@ -6429,7 +6429,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='ea9bec9b5901';
+var BUILD_STAMP='52e723130dbe';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
