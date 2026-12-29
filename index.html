@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="800c8c436d8b">
+<meta name="wyw-build" content="653dc2c52633">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5349,6 +5349,22 @@ html body .quickbar-drawer-back .quickbar-top-close{
    改為閱讀模式一律隱藏兩者，只在編輯模式顯示；A、B、手機電腦都做。 */
 html body .editor-wrap.reading-mode .desktop-quickbar{display:none!important}
 html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important}
+/* 電腦版左側菜單收窄（造物主 2026-12-29 指定左側菜單寬度可再窄
+   一點、右邊目錄有空間）：原程式 .app 左欄 258px，改為 220px，
+   多出 38px 給中間內容與右邊目錄，目錄固定右側 205px＋間隔
+   24px 的預留不變、不撞內容。菜單內距同步收一點（左右 18px→14px）、
+   品牌字略縮（21px→19px、字距 .07em→.04em），WEAVE YOUR WORLD
+   與四字菜單名稱仍完整一行不擠。只套電腦版（min-width:821px，
+   與原程式手機斷點一致），手機版抽屜菜單 270px 不動；迎賓頁
+   本來就隱藏菜單、不套用。A、B 都做。 */
+@media(min-width:821px){
+ html body:not(.welcome-mode) .app{
+  grid-template-columns:220px minmax(0,1fr)!important}
+ html body:not(.welcome-mode) .sidebar{padding:30px 14px 20px}
+ html body:not(.welcome-mode) .brand{padding:0 8px}
+ html body:not(.welcome-mode) .brand strong{
+  font-size:19px;letter-spacing:.04em;white-space:nowrap}
+}
 /* 電腦版目錄全面恢復顯示（造物主 2026-12-29 指出文章目錄不見、
    其他頁面也找不到，電腦網站目錄都不見了）：原程式四種目錄
    （文章 #articleToc、角色 #encyDetailToc、書籍／CP
@@ -6289,7 +6305,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='800c8c436d8b';
+var BUILD_STAMP='653dc2c52633';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
