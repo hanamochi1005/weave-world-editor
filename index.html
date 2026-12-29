@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="31a186df7436">
+<meta name="wyw-build" content="af0ff7bb1e23">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5377,6 +5377,45 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
  html body #worldDesktopQuickbar{
   position:static!important;top:auto!important}
 }
+/* 電腦版角色頁與補充資料比例照造物主 2026-12-29 截圖：
+   左邊純文字、右邊框框（角色頁右框是基本資料，補充資料右框是
+   資料表格），左右欄用同一組比例 minmax(0,1fr)／
+   minmax(230px,310px)、間隔 clamp(20px,3vw,34px)，與原程式
+   角色頁 .encyclopedia-layout 一致，同一寬度下兩區右框同寬、
+   左欄同寬。補充資料原程式是上下堆疊（表格在上、純文字在下），
+   改為純文字在左欄、資料框在右欄；純文字為空時資料框仍留在
+   右欄，資料框為空（閱讀時無欄位）時純文字改回全寬。
+   保存／編輯區域按鈕列橫跨兩欄。右框內每列左欄標籤／純文字
+   靠左，右欄放值（色框在右欄），左右欄比例 0.8:1.2，比照
+   基本資料列。只套電腦版，手機版維持上下排。A、B 都做。 */
+@media(min-width:821px){
+ html body #encyDetailWrap .encyclopedia-layout,
+ html body #encySupplementSection .supp-layout{
+  grid-template-columns:minmax(0,1fr) minmax(230px,310px)!important;
+  gap:clamp(20px,3vw,34px)!important;align-items:start}
+ html body #encyDetailWrap .encyclopedia-main{
+  grid-column:1;min-width:0}
+ html body #encyDetailWrap .encyclopedia-infobox{
+  grid-column:2;min-width:0}
+ html body #encySupplementSection .supp-text{
+  order:1!important;grid-column:1;min-width:0}
+ html body #encySupplementSection .supp-fields{
+  order:2!important;grid-column:2;min-width:0}
+ html body #encySupplementSection .supp-layout:has(>.supp-fields:empty){
+  grid-template-columns:minmax(0,1fr)!important}
+ html body #encySupplementSection .supp-layout>div[style*="order:3"],
+ html body #encySupplementSection .supp-layout>div[style*="order: 3"]{
+  grid-column:1/-1}
+ html body #encySupplementSection .supp-fields-reading .encyclopedia-info-row{
+  grid-template-columns:minmax(82px,.8fr) minmax(0,1.2fr)!important;
+  gap:10px!important;padding:9px 12px!important;align-items:center}
+ html body #encySupplementSection .supp-fields-reading .encyclopedia-info-row>strong{
+  text-align:left!important;justify-self:start}
+ html body #encySupplementSection .supp-fields-reading .encyclopedia-info-row>span{
+  text-align:left!important;justify-self:start;min-width:0}
+ html body #encySupplementSection .supp-fields-reading .color-box{
+  vertical-align:middle}
+}
 /* 電腦版左側菜單收窄（造物主 2026-12-29 指定左側菜單寬度可再窄
    一點、右邊目錄有空間）：原程式 .app 左欄 258px，改為 220px，
    多出 38px 給中間內容與右邊目錄，目錄固定右側 205px＋間隔
@@ -6386,7 +6425,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='31a186df7436';
+var BUILD_STAMP='af0ff7bb1e23';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
