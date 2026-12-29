@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="2090f305f3f2">
+<meta name="wyw-build" content="947a581926c2">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5371,10 +5371,17 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
    （.mobile-open 彈出卡），只留給手機版，電腦版不可套用。
    本區塊只在 min-width:1101px 內，不碰手機目錄樣式。 */
 @media(min-width:1101px){
- html body .content:has(.ency-detail-wrap,.editor-wrap.reading-mode){
-  width:min(1200px,calc(100% - 229px));max-width:1200px;
-  margin-left:auto;margin-right:229px;box-sizing:border-box}
- html body .editor-wrap.reading-mode,
+ /* 中間內容寬度照圖二／v869（造物主 2026-12-29 三圖指出：圖一菜單
+    分頁、圖二進空間正確寬度、圖三目前版中間寬度跑掉，很多地方，
+    文章頁面也跑掉）：.content 維持原程式 max-width:1200px、左右
+    margin auto 置中、padding 不動，與菜單分頁同一寬度同一位置，
+    不再為了目錄把內容區往左推或縮窄。目錄只放在內容右邊的空位，
+    不擠內容；位置由原程式 JS 依內容框右邊＋24px 設定（圖二），
+    JS 未設定時以視窗右邊 229px 為備援定位。 */
+ html body:not(.welcome-mode) .content{
+  width:auto;max-width:1200px;
+  margin-left:auto;margin-right:auto;box-sizing:border-box}
+ html body .editor-wrap,
  html body .ency-detail-wrap{
   width:auto;max-width:1120px;
   margin-left:auto;margin-right:auto;box-sizing:border-box}
@@ -5382,7 +5389,7 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
  html body .ency-detail-wrap>.ency-detail-toc{
   display:block!important;visibility:visible!important;
   position:fixed!important;
-  right:24px!important;left:auto!important;top:92px;
+  right:auto;left:calc(100vw - 229px);top:92px;
   width:205px!important;max-width:205px!important;
   max-height:calc(100vh - 116px)!important;overflow-x:hidden!important;
   overflow-y:auto!important;background:transparent!important;
@@ -6261,7 +6268,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='2090f305f3f2';
+var BUILD_STAMP='947a581926c2';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
