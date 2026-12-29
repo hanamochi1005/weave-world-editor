@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="a3f07008126a">
+<meta name="wyw-build" content="d3032161c288">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3997,7 +3997,7 @@ function processFontSync(retry){
  var st=fontSyncState();
  if(!st.pendingUploadIds.length&&!st.pendingDeleteIds.length)
   return Promise.resolve(true);
- fontSyncing=true;
+ fontSyncing=true;updateSyncButtons();
  var local=localFont(),localById={};
  local.customFonts.forEach(function(m){localById[m.id]=m;});
  var failedIds=[];
@@ -4100,7 +4100,7 @@ function processFontSync(retry){
     nowSt.indexSha=indexSha||remote.sha;
     nowSt.initialized=true;
     writeFontSyncState(nowSt);
-    fontSyncing=false;
+    fontSyncing=false;updateSyncButtons();
     if(failedIds.length)
      setStatus('有字體在本機找不到字體檔，尚未同步到私人倉庫；其他字體已同步。');
     else if(st.pendingUploadIds.length||st.pendingDeleteIds.length)
@@ -4110,7 +4110,7 @@ function processFontSync(retry){
    });
   });
  }).catch(function(e){
-  fontSyncing=false;
+  fontSyncing=false;updateSyncButtons();
   if((e.status===409||e.status===422)&&!retry)return processFontSync(true);
   if(navigator.onLine===false)state.offline=true;
   setStatus('字體同步失敗（'+e.message+'），本機字體仍保留，稍後會自動重試。');
@@ -4672,7 +4672,7 @@ function syncViewer(text){
  });
  }).catch(function(e){return {ok:false,error:e.message};});
 }
-window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile,
+window.__wywSync={owner:OWNER,detectOwner:detectOwner,apiUrl:apiUrl,buildPublicData:buildPublicData,state:state,saveNow:saveNow,syncViewer:syncViewer,hashDb:hashDb,mainEqual:mainEqual,readBaseline:readBaseline,manualSync:manualSync,uploadData:uploadData,isUploadingToDb:isUploadingToDb,syncButtonState:syncButtonState,checkRemote:checkRemote,updateSyncButtons:updateSyncButtons,looksLikePublicDb:looksLikePublicDb,mergeLocalProfile:mergeLocalProfile,
  readingDevice:READING_DEVICE,applyReadingForDevice:applyReadingForDevice,captureReadingOnWrite:captureReadingOnWrite,mergeOtherReadingGroup:mergeOtherReadingGroup,mergeCurrentReadingGroup:mergeCurrentReadingGroup,normalizedReadingGroups:normalizedReadingGroups,
  validTheme:validTheme,localTheme:localTheme,stripTheme:stripTheme,applyLocalTheme:applyLocalTheme,localFont:localFont,stripFont:stripFont,applyLocalFont:applyLocalFont,
  fontPathFor:fontPathFor,sanitizeFontList:sanitizeFontList,mergeFontLists:mergeFontLists,fontSyncState:fontSyncState,processFontSync:processFontSync,ensureFontDownload:ensureFontDownload,initialFontSyncMerge:initialFontSyncMerge};
@@ -4689,6 +4689,12 @@ function localDirty(){
  var baseline=readBaseline();
  if(!baseline)return true;
  return localHash()!==baseline.hash;
+}
+// 不管有沒有點上傳按鈕：只要正在把資料寫到資料庫（自動保存/立即保存/
+// 同步上傳/上傳按鈕/字體同步上傳或刪除），上傳圖示一律轉圈圈，
+// 全部完成（成功/失敗/停下）才恢復（造物主 2026-12-29 指定）
+function isUploadingToDb(){
+ return !!(state.uploading||state.saving||state.manualSyncing||fontSyncing);
 }
 function syncButtonState(){
  if(state.offline||navigator.onLine===false)return 'offline';
@@ -4712,18 +4718,21 @@ function updateSyncButtons(){
   var label=btn.querySelector('.wyw-sync-label');
   if(label&&label.textContent!==SYNC_LABELS[st])label.textContent=SYNC_LABELS[st];
  });
- // 上傳資料圖示：隨時可按（已同步也可按，防自動同步漏掉）；只有上傳中不可重按，
- // 上傳中換轉圈圈圖示、完成（成功/失敗/停下）恢復上傳圖示（造物主 2026-12-28 指定）
- var upLabel=state.uploading?'上傳中':(state.uploadFlash||'上傳資料');
- var upState=state.uploading?'uploading':'idle';
+ // 上傳資料圖示：隨時可按（已同步也可按，防自動同步漏掉）；上傳中不可重按。
+ // 不管是按上傳按鈕、自動保存、同步還是字體同步，只要正在上傳資料到
+ // 資料庫就換轉圈圈圖示，全部完成（成功/失敗/停下）才恢復上傳圖示
+ //（造物主 2026-12-28、2026-12-29 指定）
+ var uploading=isUploadingToDb();
+ var upLabel=uploading?'上傳中':(state.uploadFlash||'上傳資料');
+ var upState=uploading?'uploading':'idle';
  ['wywUploadBtn','wywUploadMobileBtn'].forEach(function(id){
   var btn=document.getElementById(id);if(!btn)return;
-  btn.disabled=!!state.uploading;
-  btn.setAttribute('aria-busy',state.uploading?'true':'false');
+  btn.disabled=uploading;
+  btn.setAttribute('aria-busy',uploading?'true':'false');
   if(btn.title!==upLabel)btn.title=upLabel;
   if(btn.getAttribute('data-upload-state')!==upState){
    btn.setAttribute('data-upload-state',upState);
-   btn.innerHTML=state.uploading?UPLOAD_SPINNER:UPLOAD_ICON;
+   btn.innerHTML=uploading?UPLOAD_SPINNER:UPLOAD_ICON;
   }
  });
 }
@@ -6003,7 +6012,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='a3f07008126a';
+var BUILD_STAMP='d3032161c288';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
