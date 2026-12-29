@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="548a0a2e7f70">
+<meta name="wyw-build" content="2090f305f3f2">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5353,9 +5353,15 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
    #bookDetailToc、世界／百業 #worldProfileToc）都要內容框右邊
    空出 205px 以上才顯示（JS available>=205 且視窗 >1100px），
    電腦版內容框太寬、右邊沒空間，目錄就整塊消失。改為電腦版
-   （>1100px，與原程式目錄斷點一致）先把內容框讓出右邊 229px，
-   目錄固定顯示在右邊（205px 寬、原程式寬度），不蓋住內容；讓出空間後
-   JS 的 available 檢查也會通過、is-visible 正常加上。文章目錄
+   （>1100px，與原程式目錄斷點一致）把整個 .content 讓出右邊
+   229px 給目錄（205px 寬＋右距 24px、原程式寬度），內容寬度
+   照 v869 的 max-width:1200px 與左右 padding，不把 .content
+   撐成全寬。預留必須套在 .content 而不是只套角色框：補充資料、
+   角色關係、管理操作是角色框的同層區塊，只縮角色框會讓它們
+   各自跑位、被目錄遮住（造物主 2026-12-29 截圖指出電腦版排版
+   寬度跑掉）。整個內容區一起讓位後，各區塊左右邊緣一致對齊，
+   目錄固定在右邊不擠、不遮內容；JS 的 available 檢查也會通過、
+   is-visible 正常加上。文章目錄
    維持原設計只在閱讀模式顯示；手機／平板（<=1100px）維持原本
    的目錄按鈕，不受影響。A、B 都做。
    電腦目錄與手機目錄分開、不要混（造物主 2026-12-29 指定，
@@ -5366,11 +5372,12 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
    本區塊只在 min-width:1101px 內，不碰手機目錄樣式。 */
 @media(min-width:1101px){
  html body .content:has(.ency-detail-wrap,.editor-wrap.reading-mode){
-  max-width:none;padding-right:24px}
+  width:min(1200px,calc(100% - 229px));max-width:1200px;
+  margin-left:auto;margin-right:229px;box-sizing:border-box}
  html body .editor-wrap.reading-mode,
  html body .ency-detail-wrap{
-  width:calc(100% - 229px);max-width:1120px;
-  margin-left:auto;margin-right:229px;box-sizing:border-box}
+  width:auto;max-width:1120px;
+  margin-left:auto;margin-right:auto;box-sizing:border-box}
  html body .editor-wrap.reading-mode #articleToc,
  html body .ency-detail-wrap>.ency-detail-toc{
   display:block!important;visibility:visible!important;
@@ -6254,7 +6261,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='548a0a2e7f70';
+var BUILD_STAMP='2090f305f3f2';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
