@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="9d880b650cdd">
+<meta name="wyw-build" content="87b8f8d9da75">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3736,6 +3736,14 @@ html.welcome-mode .content {
 #wywUploadMobileBtn{display:none}
 @media(max-width:820px){#wywSyncGroupDesktop{display:none!important}#wywUploadMobileBtn{display:inline-flex}}
 @media(min-width:821px){#wywSyncGroupMenu{display:none!important}}
+/* 電腦版調色工坊色卡按鈕等寬填滿：原程式只有手機版（max-width:700px）
+   給 .palette-row button flex:1，電腦版複製／編輯（編輯模式刪除／保存）
+   只佔文字寬、右邊留大片空白（造物主 2026-12-29 截圖指出）。
+   按鈕列明確 width:100%，兩個按鈕 flex:1 1 0 等寬伸展（扣掉 gap 後
+   各佔一半），min-width:0 避免文字把按鈕撐出卡片；手機版原本就填滿，
+   同規則套用後維持一致。B 調色工坊本來就隱藏，此層只進 A。 */
+html body .palette-card .palette-row{width:100%;box-sizing:border-box}
+html body .palette-card .palette-row button{flex:1 1 0!important;min-width:0}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -6014,7 +6022,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='9d880b650cdd';
+var BUILD_STAMP='87b8f8d9da75';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
