@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="d25f7d30a17d">
+<meta name="wyw-build" content="ea9bec9b5901">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5621,11 +5621,12 @@ if(document.body){
 'use strict';
 // 瀏覽器原生視窗盤點（造物主 2026-12-28 追加）：基準檔 alert 共 47 處
 // （原本已被 window.alert=showNotice 改成站內通知，但 showNotice 會
-// 蓋掉底下編輯表單的標題與內容）、prompt 4 處（百科/世界編輯工具列
-// 「請輸入網址」「請輸入角色／色彩標記名稱」各 2 處，仍是原生視窗）、
+// 蓋掉底下編輯表單的標題與內容）、prompt 原 4 處（百科/世界編輯
+// 工具列「請輸入網址」2 處改站內輸入視窗；「添加顏色文字」2 處
+// 2026-12-29 改照文章開色票選擇，不再用 prompt）、
 // confirm 0 處（刪除等確認原本就用站內 showConfirmDialog）。
 // 這裡提供網站內部視窗：alert 改獨立小窗（佇列依序顯示、不蓋表單），
-// prompt 改站內輸入視窗（非同步回呼，4 處呼叫端由 build 補丁改寫）。
+// prompt 改站內輸入視窗（非同步回呼，呼叫端由 build 補丁改寫）。
 // beforeunload 未保存離開確認是瀏覽器強制行為、無法改站內視窗，
 // 只在關閉分頁／F5 且有未保存修改時出現；按更新小窗的「更新」時
 // 會先用站內小窗確認，再繞過它，不會跳原生視窗。
@@ -6428,7 +6429,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='d25f7d30a17d';
+var BUILD_STAMP='ea9bec9b5901';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7763,7 +7764,7 @@ $('#encyExportSite').onclick=()=>exportCharacterProfile(entry,'characterprofile'
    $('#encAddImage').onclick=()=>{encClosePanel();openImageInsertDialog(md=>encInsert(md))};
    $('#encAddLink').onclick=()=>{encClosePanel();wywPromptInternal('請輸入網址',url=>{if(url)encInsert(`[連結文字](${url})`)})};
    $('#encAddCollapse').onclick=()=>{encClosePanel();showModal('添加收納區塊',[['title','收納區塊標題','text'],['content','收納內容','textarea']],d=>{const title=String(d.title||'').trim();if(!title){showNotice('請輸入收納區塊標題。');return}const content=String(d.content||'');const head=`\n\n::: 收納 ${title}\n`;const snippet=head+`${content}\n:::\n`;const start=encSrc.selectionStart;encInsert(snippet);encSrc.focus();encSrc.setSelectionRange(start+head.length,start+head.length+content.length)})};
-   $('#encAddRole').onclick=()=>{encClosePanel();wywPromptInternal('請輸入角色／色彩標記名稱',name=>{if(name)encInsert(`<${name}>文字</#>`)})};
+   $('#encAddRole').onclick=()=>{const swatches=db.settings.swatches||[];if(!swatches.length){encClosePanel();alert('請先在設定新增自訂角色。');return}const start=encSrc.selectionStart,end=encSrc.selectionEnd;encPanel('選擇文字顏色','<div class="swatch-choice-grid">'+swatches.map(c=>`<button type="button" class="swatch-choice" data-pick-swatch="${esc(c.name)}" data-pick-hex="${esc(c.hex)}"><span class="color-preview" style="background:${esc(c.hex)}"></span><span style="white-space:nowrap;text-align:left">${esc(c.name)}<br><small class="muted">${esc(c.hex)}</small></span></button>`).join('')+'</div>',()=>{document.querySelectorAll('#modalFields [data-pick-swatch]').forEach(b=>b.onclick=()=>{const content=b.dataset.pickSwatch,hex=b.dataset.pickHex,markup='<'+hex+'>'+content+'</#>';encClosePanel();encSrc.setRangeText(markup,start,end,'end');const contentStart=start+hex.length+2;encSrc.focus();encSrc.setSelectionRange(contentStart,contentStart+content.length);encRemember();encSrc.dispatchEvent(new Event('input',{bubbles:true}))})})};
    $('#encPickColor').onclick=()=>{encPanel('選擇顏色','<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+(db.settings.swatches||[]).map((c,i)=>`<button type="button" class="quickbar-setting-action" data-pick-color="${i}" style="display:flex;justify-content:space-between;width:100%;margin-bottom:8px"><span>${esc(c.hex)}</span><span style="background:${esc(c.hex)};color:${c.textHex||'#4A3A28'};padding:2px 10px;border-radius:6px">${esc(c.name)}</span></button>`).join('')+'</div>',()=>{document.querySelectorAll('[data-pick-color]').forEach(b=>b.onclick=()=>{let c=db.settings.swatches[Number(b.dataset.pickColor)];encClosePanel();encInsert(`<#${String(c.hex).replace('#','')}|${c.name}>`)})})};
   });
   const encOpenSettings=()=>encPanel('編輯自訂項目','<div class="quickbar-editor-list" id="encQuickbarRows"></div><div class="quickbar-editor-footer"><button type="button" class="primary" id="encQuickbarAdd">＋新增自訂項目</button><button type="button" class="primary" id="encQuickbarSave">保存自訂項目</button></div>',()=>{
@@ -8733,7 +8734,7 @@ if(editing){
    $('#worldAddImage').onclick=()=>{worldClosePanel();openImageInsertDialog(md=>worldInsert(md))};
    $('#worldAddLink').onclick=()=>{worldClosePanel();wywPromptInternal('請輸入網址',url=>{if(url)worldInsert(`[連結文字](${url})`)})};
    $('#worldAddCollapse').onclick=()=>{worldClosePanel();showModal('添加收納區塊',[['title','收納區塊標題','text'],['content','收納內容','textarea']],d=>{const title=String(d.title||'').trim();if(!title){showNotice('請輸入收納區塊標題。');return}const content=String(d.content||'');const head=`\n\n::: 收納 ${title}\n`;const snippet=head+`${content}\n:::\n`;const start=worldSrc.selectionStart;worldInsert(snippet);worldSrc.focus();worldSrc.setSelectionRange(start+head.length,start+head.length+content.length)})};
-   $('#worldAddRole').onclick=()=>{worldClosePanel();wywPromptInternal('請輸入角色／色彩標記名稱',name=>{if(name)worldInsert(`<${name}>文字</#>`)})};
+   $('#worldAddRole').onclick=()=>{const swatches=db.settings.swatches||[];if(!swatches.length){worldClosePanel();alert('請先在設定新增自訂角色。');return}const start=worldSrc.selectionStart,end=worldSrc.selectionEnd;worldPanel('選擇文字顏色','<div class="swatch-choice-grid">'+swatches.map(c=>`<button type="button" class="swatch-choice" data-pick-swatch="${esc(c.name)}" data-pick-hex="${esc(c.hex)}"><span class="color-preview" style="background:${esc(c.hex)}"></span><span style="white-space:nowrap;text-align:left">${esc(c.name)}<br><small class="muted">${esc(c.hex)}</small></span></button>`).join('')+'</div>',()=>{document.querySelectorAll('#modalFields [data-pick-swatch]').forEach(b=>b.onclick=()=>{const content=b.dataset.pickSwatch,hex=b.dataset.pickHex,markup='<'+hex+'>'+content+'</#>';worldClosePanel();worldSrc.setRangeText(markup,start,end,'end');const contentStart=start+hex.length+2;worldSrc.focus();worldSrc.setSelectionRange(contentStart,contentStart+content.length);worldRemember();worldSrc.dispatchEvent(new Event('input',{bubbles:true}))})})};
   });
   const worldOpenSettings=()=>worldPanel('編輯自訂項目','<div class="quickbar-editor-list" id="worldQuickbarRows"></div><div class="quickbar-editor-footer"><button type="button" class="primary" id="worldQuickbarAdd">＋新增自訂項目</button><button type="button" class="primary" id="worldQuickbarSave">保存自訂項目</button></div>',()=>{
    const sync=()=>{$$('#worldQuickbarRows [data-world-qid]').forEach(row=>{const item=worldQuickbarItems.find(x=>x.id===row.dataset.worldQid);if(!item)return;item.content=row.querySelector('[data-world-content]')?.value??item.content;item.label=row.querySelector('[data-world-label]')?.value??item.label})};
