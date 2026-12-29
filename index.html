@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="3ca8e5930f71">
+<meta name="wyw-build" content="f9e2cffb1682">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5974,7 +5974,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='3ca8e5930f71';
+var BUILD_STAMP='f9e2cffb1682';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -8282,6 +8282,59 @@ function birthdayCountdownHtml(){
  const pad=n=>String(n).padStart(2,'0');
  return `<div class="obs-sechead"><h2>壽星生日倒數</h2><span class="obs-en">BIRTHDAYS</span></div><div class="obs-birthday-rows">${upcoming.map(r=>`<div class="obs-birthday-row"><span class="obs-birthday-date">${pad(r.month)} / ${pad(r.day)}</span><button type="button" class="birthday-name" data-birthday-char="${esc(r.id)}">${esc(r.name)}</button><span class="obs-birthday-count">${r.days===0?'生日壽星':r.days===1?'明天生日':`還剩 ${String(r.days).padStart(2,'0')} 天`}</span></div>`).join('')}</div>`;
 }
+function wywPlainExcerpt(src,limit){
+let s=String(src??'').replace(/\r\n?/g,'\n');
+s=s.replace(/<!--[\s\S]*?-->/g,' ');
+s=s.replace(/<iframe[\s\S]*?(?:<\/iframe>|$)/gi,' ');
+s=s.replace(/^[ \t]*(?:`{3,}|~{3,})[^\n]*$/gm,' ');
+s=s.replace(/!\[[^\]]*\]\([^)]*\)/g,' ');
+s=s.replace(/!\[[^\]]*\]\[[^\]]*\]/g,' ');
+s=s.replace(/\[([^\]]+)\]\([^)]*\)/g,'$1');
+s=s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(_,a,b)=>b||a);
+s=s.replace(/<#[0-9a-f]{3}(?:[0-9a-f]{3})?\|([\s\S]+?)>/gi,'$1');
+for(let i=0;i<5;i++){const before=s;
+s=s.replace(/<#[0-9a-f]{3}(?:[0-9a-f]{3})?>([\s\S]*?)<\/#>/gi,'$1');
+s=s.replace(/<([^<>\/\s][^<>]*)>([\s\S]*?)<\/\1>/g,'$2');
+if(s===before)break}
+s=s.replace(/<\/?[A-Za-z][^>]*>/g,' ');
+s=s.split('\n').map(line=>{
+let t=line;
+if(/^\s*(---+|\*\*\*+|___+)\s*$/.test(t))return '';
+if(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(t))return '';
+t=t.replace(/^\s*:::\s*收納\s*/,'').replace(/^\s*:::\s*$/,'')
+ .replace(/\s+:::\s*$/,'');
+t=t.replace(/^(\s*> ?)+/,'');
+t=t.replace(/^\s*-#\s+/,'');
+t=t.replace(/^\s*#{1,6}(?:[ \t]+|(?=　))/,'');
+t=t.replace(/^\s*(?:[-+*]|[－−‐‑–•·・]|\d+[.)])[ \t　]+/,'');
+if(t.includes('|'))t=t.replace(/^\s*\|(?!\|)/,'')
+ .replace(/(?<!\|)\|\s*$/,'').replace(/(?<!\\)(?<!\|)\|(?!\|)/g,' ');
+t=t.trim();
+if(/^:[\s\S]+:$/.test(t))t=t.slice(1,-1).trim();
+else if(/^:[\s\S]+$/.test(t))t=t.slice(1).trim();
+else if(/[\s\S]+:$/.test(t))t=t.slice(0,-1).trim();
+return t}).join('\n');
+for(let i=0;i<5;i++){const before=s;
+s=s.replace(/\|\|([\s\S]+?)\|\|/g,'$1')
+ .replace(/\*\*\*([\s\S]+?)\*\*\*/g,'$1')
+ .replace(/\*\*([\s\S]+?)\*\*/g,'$1')
+ .replace(/__([\s\S]+?)__/g,'$1')
+ .replace(/~~([\s\S]+?)~~/g,'$1')
+ .replace(/==([\s\S]+?)==/g,'$1')
+ .replace(/`([^`]+)`/g,'$1')
+ .replace(/\*([^*]+)\*/g,'$1')
+ .replace(/(?<![A-Za-z0-9])_([^_\n]+)_(?![A-Za-z0-9])/g,'$1');
+if(s===before)break}
+s=s.replace(/(^|\s)(?:\*\*\*|\*\*|\*|\|\||~~|==|__)(?=\s|$)/g,'$1');
+s=s.replace(/(^|[\s，。、；：！？!?.,;:()（）「」『』【】《》])@(?=[^\s@，。、；：！？!?.,;:()（）「」『』【】<>《》])/g,'$1');
+s=s.replace(/\\([\\`*_{}\[\]()#+\-.!|>~=:])/g,'$1');
+s=s.replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+ .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+ .replace(/&amp;/gi,'&');
+s=s.replace(/[\u200B\uFEFF\u2800]/g,'');
+s=s.replace(/\s+/g,' ').trim();
+if(limit&&s.length>limit)return s.slice(0,limit)+'…';
+return s}
 function renderObservatory(v){
  const all=collectObservatoryItems();
  const catFilters=[['article','文章'],['book','書籍'],['role','角色'],['cp','CP'],['business','百業'],['world','世界']];
@@ -8293,7 +8346,7 @@ function renderObservatory(v){
  v.querySelectorAll('[data-birthday-char]').forEach(btn=>btn.onclick=()=>{activeEncyclopedia=btn.dataset.birthdayChar;encyclopediaEditing=false;renderEncyclopediaEntry()});
  const obsDayLabel=x=>{const m=String(x.updated||'').match(/(\d{1,2})\/(\d{1,2})/);return m?`${+m[1]} 月 ${+m[2]} 日`:'未標日期'};
  const obsTimeLabel=x=>{const m=String(x.updated||'').match(/(上午|下午|中午|晚上|凌晨)?\s*\d{1,2}:\d{2}/);return m?m[0].replace(/\s+/g,''):(x.updated||'時間未記錄')};
- const drawInto=(host,items,fullMeta)=>{const groups=[];items.forEach(x=>{const day=obsDayLabel(x);if(!groups.length||groups[groups.length-1].day!==day)groups.push({day,items:[]});groups[groups.length-1].items.push(x)});host.innerHTML=items.length?groups.map(g=>`<div class="obs-day">${esc(g.day)}</div><div class="obs-daygroup">${g.items.map(x=>{const meta=fullMeta?`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))} · ${esc(x.detail||'')}`:`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))}`;return `<div class="obs-tl"><span class="obs-pt"></span><article class="obs-card"><div class="obs-card-main"><strong>${x.locked?'🔒 ':''}${esc(x.title)}</strong><small>${meta}</small>${x.content?`<p class="observatory-excerpt">${esc(String(x.content).replace(/\s+/g,' ').slice(0,60))}${String(x.content).length>60?'…':''}</p>`:''}</div><div class="actions"><button type="button" data-edit-observatory="${esc(x.id)}">編輯</button><button type="button" data-open-observatory="${esc(x.id)}">${x.locked?'解鎖':'閱讀'}</button></div></article></div>`}).join('')}</div>`).join(''):'<div class="empty">這個分類目前沒有可顯示的內容。</div>';host.querySelectorAll('[data-edit-observatory]').forEach(button=>button.onclick=()=>editObservatoryItem(all.find(x=>x.id===button.dataset.editObservatory)));host.querySelectorAll('[data-open-observatory]').forEach(button=>button.onclick=()=>openObservatoryItem(all.find(x=>x.id===button.dataset.openObservatory)))};
+ const drawInto=(host,items,fullMeta)=>{const groups=[];items.forEach(x=>{const day=obsDayLabel(x);if(!groups.length||groups[groups.length-1].day!==day)groups.push({day,items:[]});groups[groups.length-1].items.push(x)});host.innerHTML=items.length?groups.map(g=>`<div class="obs-day">${esc(g.day)}</div><div class="obs-daygroup">${g.items.map(x=>{const excerpt=wywPlainExcerpt(x.content,60);const meta=fullMeta?`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))} · ${esc(x.detail||'')}`:`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))}`;return `<div class="obs-tl"><span class="obs-pt"></span><article class="obs-card"><div class="obs-card-main"><strong>${x.locked?'🔒 ':''}${esc(x.title)}</strong><small>${meta}</small>${excerpt?`<p class="observatory-excerpt">${esc(excerpt)}</p>`:''}</div><div class="actions"><button type="button" data-edit-observatory="${esc(x.id)}">編輯</button><button type="button" data-open-observatory="${esc(x.id)}">${x.locked?'解鎖':'閱讀'}</button></div></article></div>`}).join('')}</div>`).join(''):'<div class="empty">這個分類目前沒有可顯示的內容。</div>';host.querySelectorAll('[data-edit-observatory]').forEach(button=>button.onclick=()=>editObservatoryItem(all.find(x=>x.id===button.dataset.editObservatory)));host.querySelectorAll('[data-open-observatory]').forEach(button=>button.onclick=()=>openObservatoryItem(all.find(x=>x.id===button.dataset.openObservatory)))};
  const setupTabs=(root,initial,fullMeta)=>{const host=root.querySelector('.observatory-items');let selected=initial;const draw=()=>drawInto(host,selected==='all'?all:all.filter(x=>observatoryCategory(x)===selected),fullMeta);root.querySelectorAll('[data-observatory-filter]').forEach(button=>button.onclick=()=>{selected=button.dataset.observatoryFilter;root.querySelectorAll('[data-observatory-filter]').forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active))});draw()});draw()};
  drawInto(v.querySelector('.observatory-all-items'),all);
  setupTabs(v.querySelector('.observatory-desktop'),'article',true);
