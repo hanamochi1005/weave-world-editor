@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="c1f86cc24c45">
+<meta name="wyw-build" content="800c8c436d8b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5373,25 +5373,44 @@ html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important
    （.mobile-open 彈出卡），只留給手機版，電腦版不可套用。
    本區塊只在 min-width:1101px 內，不碰手機目錄樣式。 */
 @media(min-width:1101px){
- /* 中間內容寬度照圖二／v869（造物主 2026-12-29 三圖指出：圖一菜單
-    分頁、圖二進空間正確寬度、圖三目前版中間寬度跑掉，很多地方，
-    文章頁面也跑掉）：.content 維持原程式 max-width:1200px、左右
-    margin auto 置中、padding 不動，與菜單分頁同一寬度同一位置，
-    不再為了目錄把內容區往左推或縮窄。目錄只放在內容右邊的空位，
-    不擠內容；位置由原程式 JS 依內容框右邊＋24px 設定（圖二），
-    JS 未設定時以視窗右邊 229px 為備援定位。 */
+ /* 電腦版所有頁面目錄不撞中間內容（造物主 2026-12-29 指出目錄撞到
+    中間內容，照圖二中間較窄、目錄在右邊不重疊）：上一版 .content
+    維持 max-width:1200px 置中、目錄固定在視窗右邊 229px，視窗不夠寬
+    時兩者必然重疊（例 1440px：內容右緣約 1529px、目錄左緣 1211px）。
+    改為有目錄的頁面（文章／角色／書籍・CP／世界・百業，以 :has
+    偵測該頁目錄元素）中間內容收窄並預留右邊 253px
+    （目錄 205px＋間隔 24px＋右距 24px）：.content 寬
+    min(1200px,100%-253px)、margin-right:253px、margin-left:auto，
+    內容右緣恆在視窗右邊 253px 處，與目錄左緣（100vw-229px）恆隔
+    24px，任何視窗寬度都不重疊；視窗夠寬時內容維持 1200px 上限。
+    沒有目錄的菜單分頁不套用、維持原本置中寬度。整個 .content 一起
+    讓位，補充資料／角色關係／管理操作等同層區塊左右邊緣一致對齊。
+    原程式 JS 的 available 檢查（內容框右邊空出 >=205px）也會通過。 */
  html body:not(.welcome-mode) .content{
   width:auto;max-width:1200px;
   margin-left:auto;margin-right:auto;box-sizing:border-box}
+ html body:not(.welcome-mode):has(#articleToc,#encyDetailToc,#bookDetailToc,#worldProfileToc) .content{
+  width:min(1200px,calc(100% - 253px))!important;
+  max-width:1200px!important;
+  margin-left:auto!important;margin-right:253px!important;
+  box-sizing:border-box!important}
  html body .editor-wrap,
  html body .ency-detail-wrap{
   width:auto;max-width:1120px;
   margin-left:auto;margin-right:auto;box-sizing:border-box}
+ /* 四種目錄一律固定在右邊空位（左緣 100vw-229px、寬 205px、右距
+    24px），!important 蓋過原程式 JS 寫的 inline left（JS 以內容框
+    右邊+24px 定位、並 clamp 到 innerWidth-220，內容太寬時會把目錄
+    壓進內容裡）；top 仍由 JS 依標題位置設定。文章目錄維持只在閱讀
+    模式顯示；角色／書籍・CP／世界・百業目錄只在 JS 加上
+    is-visible 時顯示，不強制常駐。 */
  html body .editor-wrap.reading-mode #articleToc,
- html body .ency-detail-wrap>.ency-detail-toc{
+ html body #encyDetailToc.is-visible,
+ html body #bookDetailToc.is-visible,
+ html body #worldProfileToc.is-visible{
   display:block!important;visibility:visible!important;
   position:fixed!important;
-  right:auto;left:calc(100vw - 229px);top:92px;
+  right:24px!important;left:calc(100vw - 229px)!important;top:92px;
   width:205px!important;max-width:205px!important;
   max-height:calc(100vh - 116px)!important;overflow-x:hidden!important;
   overflow-y:auto!important;background:transparent!important;
@@ -6270,7 +6289,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='c1f86cc24c45';
+var BUILD_STAMP='800c8c436d8b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
