@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="9b7cd3d0db12">
+<meta name="wyw-build" content="d1712e1d84b2">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4499,14 +4499,17 @@ var userTouched=false;
 });
 function scheduleSave(){updateSyncButtons();if(!token||!state.loaded||state.conflict)return;
  if(state.remoteChanged){setStatus('私人倉庫有其他裝置的更新，這台裝置也有修改。請按「點擊同步」確認要用哪一邊。');return;}
- // 載入後短時間內 App 自己寫入的本機資料不算編輯：單純開啟不保存、也不覆蓋 B
- if(state.suppressUntil&&Date.now()<state.suppressUntil){
-  if(!userTouched)state.initialText=lsGet(KEY);
+ // 載入後短時間內 App 自己寫入的本機資料不算編輯：單純開啟不保存、也不覆蓋 B。
+ // 但造物主只要有保存動作（userTouched 後的 persist 寫入）就直接上傳，
+ // 不等保護時間、也不再延遲合併；上傳進行中的後續保存由 pending 接續，
+ // 完成後立刻再上傳最新內容，不會平行互撞。
+ if(state.suppressUntil&&Date.now()<state.suppressUntil&&!userTouched){
+  state.initialText=lsGet(KEY);
   clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){if(lsGet(KEY)!==state.initialText)saveNow();},state.suppressUntil-Date.now()+200);
   return;
  }
- clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,2500);setStatus('有修改，稍後自動保存到私人倉庫並同步到 B…');}
+ clearTimeout(saveTimer);saveNow();}
 function saveNow(){
  clearTimeout(saveTimer);
  if(!token){setStatus('尚未連接 GitHub：請先輸入權杖並按「連接並載入」。自動保存未啟動。');return Promise.resolve(false);}
@@ -5208,7 +5211,7 @@ function startSyncSection(){
 }
 initialFontSyncMerge();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startSyncSection);else startSyncSection();
-if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
+if(state.uploadLocalOnStart)saveNow();
 setTimeout(function(){processFontSync();},1200);
 })();
 </script>
@@ -6425,7 +6428,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='9b7cd3d0db12';
+var BUILD_STAMP='d1712e1d84b2';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
