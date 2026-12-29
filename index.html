@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="f9e2cffb1682">
+<meta name="wyw-build" content="45e2cc1662c2">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5974,7 +5974,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='f9e2cffb1682';
+var BUILD_STAMP='45e2cc1662c2';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -8346,7 +8346,7 @@ function renderObservatory(v){
  v.querySelectorAll('[data-birthday-char]').forEach(btn=>btn.onclick=()=>{activeEncyclopedia=btn.dataset.birthdayChar;encyclopediaEditing=false;renderEncyclopediaEntry()});
  const obsDayLabel=x=>{const m=String(x.updated||'').match(/(\d{1,2})\/(\d{1,2})/);return m?`${+m[1]} 月 ${+m[2]} 日`:'未標日期'};
  const obsTimeLabel=x=>{const m=String(x.updated||'').match(/(上午|下午|中午|晚上|凌晨)?\s*\d{1,2}:\d{2}/);return m?m[0].replace(/\s+/g,''):(x.updated||'時間未記錄')};
- const drawInto=(host,items,fullMeta)=>{const groups=[];items.forEach(x=>{const day=obsDayLabel(x);if(!groups.length||groups[groups.length-1].day!==day)groups.push({day,items:[]});groups[groups.length-1].items.push(x)});host.innerHTML=items.length?groups.map(g=>`<div class="obs-day">${esc(g.day)}</div><div class="obs-daygroup">${g.items.map(x=>{const excerpt=wywPlainExcerpt(x.content,60);const meta=fullMeta?`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))} · ${esc(x.detail||'')}`:`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))}`;return `<div class="obs-tl"><span class="obs-pt"></span><article class="obs-card"><div class="obs-card-main"><strong>${x.locked?'🔒 ':''}${esc(x.title)}</strong><small>${meta}</small>${excerpt?`<p class="observatory-excerpt">${esc(excerpt)}</p>`:''}</div><div class="actions"><button type="button" data-edit-observatory="${esc(x.id)}">編輯</button><button type="button" data-open-observatory="${esc(x.id)}">${x.locked?'解鎖':'閱讀'}</button></div></article></div>`}).join('')}</div>`).join(''):'<div class="empty">這個分類目前沒有可顯示的內容。</div>';host.querySelectorAll('[data-edit-observatory]').forEach(button=>button.onclick=()=>editObservatoryItem(all.find(x=>x.id===button.dataset.editObservatory)));host.querySelectorAll('[data-open-observatory]').forEach(button=>button.onclick=()=>openObservatoryItem(all.find(x=>x.id===button.dataset.openObservatory)))};
+ const drawInto=(host,items,fullMeta)=>{const groups=[];items.forEach(x=>{const day=obsDayLabel(x);if(!groups.length||groups[groups.length-1].day!==day)groups.push({day,items:[]});groups[groups.length-1].items.push(x)});host.innerHTML=items.length?groups.map(g=>`<div class="obs-day">${esc(g.day)}</div><div class="obs-daygroup">${g.items.map(x=>{const excerpt=wywPlainExcerpt(x.content,60);const meta=x.type==='article'?`文章 · ${esc(obsTimeLabel(x))}`:fullMeta?`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))} · ${esc(x.detail||'')}`:`${esc(x.section)}${x.ownerName?' · '+esc(x.ownerName):''} · ${esc(obsTimeLabel(x))}`;return `<div class="obs-tl"><span class="obs-pt"></span><article class="obs-card"><div class="obs-card-main"><strong>${x.locked?'🔒 ':''}${esc(x.title)}</strong><small>${meta}</small>${excerpt?`<p class="observatory-excerpt">${esc(excerpt)}</p>`:''}</div><div class="actions"><button type="button" data-edit-observatory="${esc(x.id)}">編輯</button><button type="button" data-open-observatory="${esc(x.id)}">${x.locked?'解鎖':'閱讀'}</button></div></article></div>`}).join('')}</div>`).join(''):'<div class="empty">這個分類目前沒有可顯示的內容。</div>';host.querySelectorAll('[data-edit-observatory]').forEach(button=>button.onclick=()=>editObservatoryItem(all.find(x=>x.id===button.dataset.editObservatory)));host.querySelectorAll('[data-open-observatory]').forEach(button=>button.onclick=()=>openObservatoryItem(all.find(x=>x.id===button.dataset.openObservatory)))};
  const setupTabs=(root,initial,fullMeta)=>{const host=root.querySelector('.observatory-items');let selected=initial;const draw=()=>drawInto(host,selected==='all'?all:all.filter(x=>observatoryCategory(x)===selected),fullMeta);root.querySelectorAll('[data-observatory-filter]').forEach(button=>button.onclick=()=>{selected=button.dataset.observatoryFilter;root.querySelectorAll('[data-observatory-filter]').forEach(x=>{const active=x===button;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active))});draw()});draw()};
  drawInto(v.querySelector('.observatory-all-items'),all);
  setupTabs(v.querySelector('.observatory-desktop'),'article',true);
