@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="66e76b5fd43f">
+<meta name="wyw-build" content="9d880b650cdd">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6014,7 +6014,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='66e76b5fd43f';
+var BUILD_STAMP='9d880b650cdd';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7813,7 +7813,7 @@ const target=db.books.find(x=>x.id===bookId);if(!target)return;let group=db.book
 }
 function openArticle(i,readOnly=true){let a=db.articles.find(x=>x.id===i);if(a&&window.__wywArticleGate&&window.__wywArticleGate(a))return;if(a)renderEditor(a,readOnly)}
 function videoEmbedUrl(input){try{const u=new URL(String(input||'').trim());const host=u.hostname.replace(/^www\./,'');if(host==='youtu.be'){const id=u.pathname.split('/').filter(Boolean)[0];return id?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id):null}if(host==='youtube.com'||host==='m.youtube.com'||host==='youtube-nocookie.com'){let id=u.searchParams.get('v');if(!id){const m=u.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/);id=m?.[1]}return id?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id):null}if(host==='vimeo.com'||host==='player.vimeo.com'){const id=u.pathname.split('/').filter(Boolean).pop();return id&&/^\d+$/.test(id)?'https://player.vimeo.com/video/'+id:null}}catch(e){}return null}
-function openSwatchPicker(){const swatches=db.settings.swatches||[];if(!swatches.length){alert('請先在設定新增自訂角色。');return}const src=$('#source');if(!src||src.readOnly)return;const start=src.selectionStart,end=src.selectionEnd,selectedText=src.value.slice(start,end);$('#modalTitle').textContent='選擇文字顏色';$('#modalFields').innerHTML='<div class="swatch-choice-grid">'+swatches.map(c=>`<button type="button" class="swatch-choice" data-pick-swatch="${esc(c.name)}" data-pick-hex="${esc(c.hex)}"><span class="color-preview" style="background:${esc(c.hex)}"></span><span style="white-space:nowrap;text-align:left">${esc(c.name)}<br><small class="muted">${esc(c.hex)}</small></span></button>`).join('')+'</div>' ;$('#modalBack').style.display='flex';$('#modalSave').style.display='none';$$('[data-pick-swatch]').forEach(b=>b.onclick=()=>{const roleName=b.dataset.pickSwatch,hex=b.dataset.pickHex,content=roleName,markup='<'+hex+'>'+content+'</#>';closeModal();src.setRangeText(markup,start,end,'end');const contentStart=start+hex.length+2;src.focus();src.setSelectionRange(contentStart,contentStart+content.length);src.dispatchEvent(new Event('input',{bubbles:true}))})}
+function openSwatchPicker(){const swatches=db.settings.swatches||[];if(!swatches.length){alert('請先在設定新增自訂角色。');return}const src=document.getElementById(window.__wywActiveArticleSourceId==='source2'?'source2':'source')||$('#source');if(!src||src.readOnly)return;const start=src.selectionStart,end=src.selectionEnd,selectedText=src.value.slice(start,end);$('#modalTitle').textContent='選擇文字顏色';$('#modalFields').innerHTML='<div class="swatch-choice-grid">'+swatches.map(c=>`<button type="button" class="swatch-choice" data-pick-swatch="${esc(c.name)}" data-pick-hex="${esc(c.hex)}"><span class="color-preview" style="background:${esc(c.hex)}"></span><span style="white-space:nowrap;text-align:left">${esc(c.name)}<br><small class="muted">${esc(c.hex)}</small></span></button>`).join('')+'</div>' ;$('#modalBack').style.display='flex';$('#modalSave').style.display='none';$$('[data-pick-swatch]').forEach(b=>b.onclick=()=>{const roleName=b.dataset.pickSwatch,hex=b.dataset.pickHex,content=roleName,markup='<'+hex+'>'+content+'</#>';closeModal();src.setRangeText(markup,start,end,'end');const contentStart=start+hex.length+2;src.focus();src.setSelectionRange(contentStart,contentStart+content.length);src.dispatchEvent(new Event('input',{bubbles:true}))})}
 function renderEditor(a,readOnly=true){document.documentElement.classList.remove('welcome-mode');document.body.classList.remove('welcome-mode');
 window.__wywArticleDirty=false;window.__wywSaveCurrent=null;
 trackView('editor',{id:a.id,readOnly:!!readOnly});window.__wywEditorHistoryState=history.state;
@@ -7846,7 +7846,7 @@ $('#view').innerHTML=`<div class="article-navigation-row"><button class="ghost" 
 <div class="editor-foot"><span class="muted" id="saveState">已保存 · ${esc(a.updated||'')}</span><div class="actions"><button class="primary edit-only-action" id="saveArticle" ${readOnly?'hidden':''}>立即保存</button></div></div>
 <div class="editor-bottom-actions"><button id="deleteArticle" class="danger">刪除文章</button><button id="exportTxt">匯出 TXT</button><button id="exportArticle">匯出文章</button></div></div>
 <p class="muted">支援Markdown、超連結、網路圖片</p>`;
-let src=$('#source'),prev=$('#preview'),src2=$('#source2'),prev2=$('#preview2'),body=$('#editorBody'),wrap=$('#articleEditor'),reading=!!readOnly,saveTimer;let articleDirty=false;
+let src=$('#source'),prev=$('#preview'),src2=$('#source2'),prev2=$('#preview2'),body=$('#editorBody');let activeSrc=src;const setActiveSrc=el=>{if(el){activeSrc=el;window.__wywActiveArticleSourceId=el.id}};setActiveSrc(src);[src,src2].forEach(el=>{if(!el)return;['focus','click','keyup','select'].forEach(ev=>el.addEventListener(ev,()=>setActiveSrc(el)))}),wrap=$('#articleEditor'),reading=!!readOnly,saveTimer;let articleDirty=false;
 let customItems=Array.isArray(a.customItems)?a.customItems.map(x=>({...x,id:x.id||id()})):[];
 const customTitleOptions=['','類別','初版','新版','備註','角色','其他'];
 let quickbarItems=db.settings.quickbarItems;
@@ -7855,10 +7855,10 @@ if(!quickbarItems.some(x=>x.type==='blank'))quickbarItems.splice(1,0,{id:id(),ty
 const markArticleDirty=()=>{articleDirty=true;window.__wywArticleDirty=true;window.__wywSaveCurrent=save;$('#saveState').textContent='有尚未保存的變更，請按「立即保存」'};
 const syncQuickbarItems=()=>{$$('#quickbarItemRows [data-quickbar-id]').forEach(row=>{const item=quickbarItems.find(x=>x.id===row.dataset.quickbarId);if(!item)return;item.content=row.querySelector('[data-quickbar-content]').value;item.label=row.querySelector('[data-quickbar-label]').value})};
 const drawQuickbar=()=>{['#quickbarCustom','#desktopQuickbarCustom'].forEach(selector=>{const host=$(selector);if(!host)return;host.innerHTML=quickbarItems.filter(item=>!item.type).map(item=>`<button type="button" class="quickbar-custom-button" data-quickbar-insert="${esc(item.id)}" title="${esc(item.label||item.content||'插入自訂內容')}">${esc(item.label||item.content||'自訂')}</button>`).join('');host.querySelectorAll('[data-quickbar-insert]').forEach(button=>button.onclick=()=>{const item=quickbarItems.find(x=>x.id===button.dataset.quickbarInsert);if(item&&item.content)insertQuickbarText(item.content)})})};
-let editSnapshots=[{text:src.value,start:src.selectionStart||0,end:src.selectionEnd||0}],editSnapshotIndex=0,applyingEditSnapshot=false;
-const rememberEditSnapshot=()=>{if(applyingEditSnapshot)return;const state={text:src.value,start:src.selectionStart||0,end:src.selectionEnd||0},last=editSnapshots[editSnapshotIndex];if(last?.text===state.text)return;editSnapshots=editSnapshots.slice(0,editSnapshotIndex+1);editSnapshots.push(state);if(editSnapshots.length>160)editSnapshots.shift();editSnapshotIndex=editSnapshots.length-1};
-const restoreEditSnapshot=delta=>{const next=Math.max(0,Math.min(editSnapshots.length-1,editSnapshotIndex+delta));if(next===editSnapshotIndex)return;editSnapshotIndex=next;const state=editSnapshots[editSnapshotIndex];applyingEditSnapshot=true;src.value=state.text;src.focus();src.setSelectionRange(Math.min(state.start,src.value.length),Math.min(state.end,src.value.length));update();applyingEditSnapshot=false};
-const insertQuickbarText=text=>{if(reading||src.readOnly)return;const start=src.selectionStart,end=src.selectionEnd;src.setRangeText(String(text),start,end,'end');src.setSelectionRange(start+String(text).length,start+String(text).length);rememberEditSnapshot();src.dispatchEvent(new Event('input',{bubbles:true}))};
+let editSnapshots=[{text:src.value,text2:src2?src2.value:'',activeId:'source',start:src.selectionStart||0,end:src.selectionEnd||0,start2:0,end2:0}],editSnapshotIndex=0,applyingEditSnapshot=false;
+const rememberEditSnapshot=()=>{if(applyingEditSnapshot)return;const state={text:src.value,text2:src2?src2.value:'',activeId:activeSrc.id,start:src.selectionStart||0,end:src.selectionEnd||0,start2:src2?src2.selectionStart||0:0,end2:src2?src2.selectionEnd||0:0},last=editSnapshots[editSnapshotIndex];if(last?.text===state.text&&last?.text2===state.text2)return;editSnapshots=editSnapshots.slice(0,editSnapshotIndex+1);editSnapshots.push(state);if(editSnapshots.length>160)editSnapshots.shift();editSnapshotIndex=editSnapshots.length-1};
+const restoreEditSnapshot=delta=>{const next=Math.max(0,Math.min(editSnapshots.length-1,editSnapshotIndex+delta));if(next===editSnapshotIndex)return;editSnapshotIndex=next;const state=editSnapshots[editSnapshotIndex];applyingEditSnapshot=true;src.value=state.text;if(src2)src2.value=state.text2||'';const target=state.activeId==='source2'&&src2?src2:src;setActiveSrc(target);target.focus();const tStart=target===src2?state.start2||0:state.start,tEnd=target===src2?state.end2||0:state.end;target.setSelectionRange(Math.min(tStart,target.value.length),Math.min(tEnd,target.value.length));update();applyingEditSnapshot=false};
+const insertQuickbarText=text=>{if(reading||activeSrc.readOnly)return;const start=activeSrc.selectionStart,end=activeSrc.selectionEnd;activeSrc.setRangeText(String(text),start,end,'end');activeSrc.setSelectionRange(start+String(text).length,start+String(text).length);rememberEditSnapshot();activeSrc.dispatchEvent(new Event('input',{bubbles:true}))};
 let metaOrder=Array.isArray(a.customItemOrder)?a.customItemOrder.filter(Boolean):[];
 const validIds=new Set(customItems.map(x=>x.id));
 metaOrder=metaOrder.filter(x=>x==='archiveCategory'||validIds.has(x));
@@ -7975,13 +7975,13 @@ if(!reading){body.classList.remove('preview-open');if(previewToggle)previewToggl
 return true
 }
 function showQuickbarPanel(title,html,onReady){const back=$('#modalBack'),modal=back.querySelector('.modal');back.classList.add('quickbar-drawer-back');$('#modalTitle').textContent=title;$('#modalFields').innerHTML=html;$('#modalSave').style.display='none';$('#modalCancel').textContent='關閉';$('#modalCancel').removeAttribute('aria-label');$('#modalCancel').onclick=closeQuickbarPanel;modal?.querySelector('.quickbar-top-close')?.remove();const close=document.createElement('button');close.type='button';close.className='quickbar-top-close';close.setAttribute('aria-label','關閉');close.title='關閉';close.textContent='×';close.onclick=closeQuickbarPanel;modal?.appendChild(close);back.style.display='flex';onReady?.()}
-function openQuickbarPanelAfterKeyboard(title,open){if(document.activeElement===src){syncQuickbarItems();src.blur()}setTimeout(open,360)}
+function openQuickbarPanelAfterKeyboard(title,open){if(document.activeElement===src||document.activeElement===src2){syncQuickbarItems();document.activeElement.blur()}setTimeout(open,360)}
 const closeQuickbarPanel=()=>{const back=$('#modalBack');back.classList.remove('quickbar-drawer-back');wywGuardBypass=true;closeModal();wywGuardBypass=false;setQuickbarVisibility()};
 function renderQuickbarSettings(){
  openQuickbarPanelAfterKeyboard('快捷工具菜單',()=>showQuickbarPanel('快捷工具菜單','<div class="quickbar-settings-list"><button type="button" class="quickbar-setting-action" id="quickbarIndentAll">在首段添加縮排</button><button type="button" class="quickbar-setting-action" id="quickbarRemoveIndent">去除首段縮排</button><button type="button" class="quickbar-setting-action" id="quickbarInsertEnglishSpace">中英文之間插入空格</button><button type="button" class="quickbar-setting-action quickbar-action-hide-desktop" id="quickbarAddImageAction">添加圖片</button><button type="button" class="quickbar-setting-action quickbar-action-hide-desktop" id="quickbarAddLinkAction">添加網址</button><button type="button" class="quickbar-setting-action quickbar-action-hide-desktop" id="quickbarAddCollapseAction">添加收納區塊</button><button type="button" class="quickbar-setting-action quickbar-action-hide-desktop" id="quickbarAddRoleAction">添加顏色文字</button></div>',()=>{
-  $('#quickbarIndentAll').onclick=()=>{const lines=src.value.split('\n').map(line=>line.trim()?(/^　　/.test(line)?line:'　　'+line):line);src.value=lines.join('\n');rememberEditSnapshot();update();closeQuickbarPanel()};
-  $('#quickbarRemoveIndent').onclick=()=>{src.value=src.value.split('\n').map(line=>line.replace(/^(?:　　|　|[\t ]+)/,'')).join('\n');rememberEditSnapshot();update();closeQuickbarPanel()};
-  $('#quickbarInsertEnglishSpace').onclick=()=>{src.value=src.value.replace(/([\u3400-\u9fff])([A-Za-z0-9])/g,'$1 $2').replace(/([A-Za-z0-9])([\u3400-\u9fff])/g,'$1 $2');rememberEditSnapshot();update();closeQuickbarPanel()};
+  $('#quickbarIndentAll').onclick=()=>{const lines=activeSrc.value.split('\n').map(line=>line.trim()?(/^　　/.test(line)?line:'　　'+line):line);activeSrc.value=lines.join('\n');rememberEditSnapshot();update();closeQuickbarPanel()};
+  $('#quickbarRemoveIndent').onclick=()=>{activeSrc.value=activeSrc.value.split('\n').map(line=>line.replace(/^(?:　　|　|[\t ]+)/,'')).join('\n');rememberEditSnapshot();update();closeQuickbarPanel()};
+  $('#quickbarInsertEnglishSpace').onclick=()=>{activeSrc.value=activeSrc.value.replace(/([\u3400-\u9fff])([A-Za-z0-9])/g,'$1 $2').replace(/([A-Za-z0-9])([\u3400-\u9fff])/g,'$1 $2');rememberEditSnapshot();update();closeQuickbarPanel()};
   $('#quickbarAddImageAction').onclick=()=>{closeQuickbarPanel();$('#addImageMarkdown')?.click()};
   $('#quickbarAddLinkAction').onclick=()=>{closeQuickbarPanel();$('#addLinkMarkdown')?.click()};
   $('#quickbarAddCollapseAction').onclick=()=>{closeQuickbarPanel();$('#addCollapseBlock')?.click()};
@@ -8000,11 +8000,11 @@ const originalItems=Array.isArray(a.quickbarItems)?a.quickbarItems.map(item=>({.
  }));
 }
 const quickbar=$('#mobileQuickbar'),desktopQuickbar=$('#desktopQuickbar');let keyboardShown=false,quickbarTimer=0;
-const setQuickbarVisibility=()=>{const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),editable=!reading&&!src.readOnly,visual=window.visualViewport,keyboard=!!(mobile&&editable&&visual&&visual.height<window.innerHeight*.82),show=mobile&&editable;keyboardShown=keyboard;quickbar?.classList.toggle('is-visible',show);quickbar?.classList.toggle('keyboard-open',keyboard);if(quickbar&&keyboard&&visual)quickbar.style.bottom=Math.max(0,window.innerHeight-visual.height-visual.offsetTop)+'px';else if(quickbar)quickbar.style.bottom='0px';if(desktopQuickbar)desktopQuickbar.hidden=mobile||!editable};
+const setQuickbarVisibility=()=>{const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent),editable=!reading&&!activeSrc.readOnly,visual=window.visualViewport,keyboard=!!(mobile&&editable&&visual&&visual.height<window.innerHeight*.82),show=mobile&&editable;keyboardShown=keyboard;quickbar?.classList.toggle('is-visible',show);quickbar?.classList.toggle('keyboard-open',keyboard);if(quickbar&&keyboard&&visual)quickbar.style.bottom=Math.max(0,window.innerHeight-visual.height-visual.offsetTop)+'px';else if(quickbar)quickbar.style.bottom='0px';if(desktopQuickbar)desktopQuickbar.hidden=mobile||!editable};
 
 const syncFab=()=>{if(!document.querySelector('#mobileTocFab')&&typeof renderArticleToc==='function')renderArticleToc();const fab=document.querySelector('#mobileTocFab');if(!fab)return;const qb=[...document.querySelectorAll('.mobile-quickbar,#encyMobileQuickbar,#suppMobileQuickbar')].find(x=>x.classList.contains('is-visible')||x.offsetParent);if(qb&&qb.classList.contains('is-visible')){fab.style.setProperty('bottom',(window.innerHeight-qb.getBoundingClientRect().top+10)+'px','important');fab.style.setProperty('z-index','9999','important')}else{fab.style.removeProperty('bottom')}};
 setInterval(syncFab,300);syncFab();
-src.addEventListener('focus',()=>{clearTimeout(quickbarTimer);quickbarTimer=setTimeout(setQuickbarVisibility,160)});src.addEventListener('blur',()=>{clearTimeout(quickbarTimer);quickbarTimer=setTimeout(setQuickbarVisibility,120)});window.visualViewport?.addEventListener('resize',setQuickbarVisibility);window.visualViewport?.addEventListener('scroll',setQuickbarVisibility);window.addEventListener('resize',setQuickbarVisibility);setQuickbarVisibility();
+[src,src2].forEach(el=>{if(!el)return;el.addEventListener('focus',()=>{setActiveSrc(el);clearTimeout(quickbarTimer);quickbarTimer=setTimeout(setQuickbarVisibility,160)});el.addEventListener('blur',()=>{clearTimeout(quickbarTimer);quickbarTimer=setTimeout(setQuickbarVisibility,120)})});window.visualViewport?.addEventListener('resize',setQuickbarVisibility);window.visualViewport?.addEventListener('scroll',setQuickbarVisibility);window.addEventListener('resize',setQuickbarVisibility);setQuickbarVisibility();
 quickbar?.addEventListener('pointerdown',event=>{if(event.target.closest('button'))event.preventDefault()});
 $('#quickbarMenu').onclick=renderQuickbarSettings;$('#quickbarSettings').onclick=renderQuickbarEditor;$('#quickbarUndo').onclick=()=>restoreEditSnapshot(-1);$('#quickbarRedo').onclick=()=>restoreEditSnapshot(1);$('#desktopQuickbarMenu').onclick=renderQuickbarSettings;$('#desktopQuickbarSettings').onclick=renderQuickbarEditor;$('#desktopQuickbarUndo').onclick=()=>restoreEditSnapshot(-1);$('#desktopQuickbarRedo').onclick=()=>restoreEditSnapshot(1);drawQuickbar();setQuickbarVisibility();
 setReading(reading);
@@ -8059,16 +8059,16 @@ if($('#articleCategorySelect'))$('#articleCategorySelect').onchange=()=>{
 };
 
 function insertTemplate(template,focusText){
-if(reading)return;const start=src.selectionStart,end=src.selectionEnd;src.setRangeText(template,start,end,'end');
-const at=start+template.indexOf(focusText);src.focus();src.setSelectionRange(at,at+focusText.length);update();
+if(reading)return;const start=activeSrc.selectionStart,end=activeSrc.selectionEnd;activeSrc.setRangeText(template,start,end,'end');
+const at=start+template.indexOf(focusText);activeSrc.focus();activeSrc.setSelectionRange(at,at+focusText.length);rememberEditSnapshot();update();
 }
-$('#addImageMarkdown').onclick=()=>{const start0=src.selectionStart;openImageInsertDialog(md=>{insertTemplate(md,'');src.focus();src.setSelectionRange(start0+md.length,start0+md.length)})};
+$('#addImageMarkdown').onclick=()=>{const target=activeSrc,start0=target.selectionStart;openImageInsertDialog(md=>{setActiveSrc(target);insertTemplate(md,'');target.focus();target.setSelectionRange(start0+md.length,start0+md.length)})};
 $('#addLinkMarkdown').onclick=()=>insertTemplate('[文字](連結網址)','文字');
 $('#addCollapseBlock').onclick=()=>showModal('添加收納區塊',[['title','收納區塊標題','text'],['content','收納內容','textarea']],d=>{const title=String(d.title||'').trim();if(!title){showNotice('請輸入收納區塊標題。');return}const content=String(d.content||'');const snippet=`::: 收納 ${title}\n${content}\n:::`;insertTemplate(snippet,content||title)});
 $('#addTextColorMarkdown').onclick=()=>openSwatchPicker();
 
 
-src.oninput=()=>{rememberEditSnapshot();update()};if(src2)src2.oninput=()=>update();$('#articleTitle').oninput=()=>{articleDirty=true;window.__wywArticleDirty=true;window.__wywSaveCurrent=save;$('#crumb').textContent='ARTICLE / '+($('#articleTitle').value||'未命名文章').toUpperCase();$('#saveState').textContent='有尚未保存的變更，請按「立即保存」'};
+src.oninput=()=>{rememberEditSnapshot();update()};if(src2)src2.oninput=()=>{rememberEditSnapshot();update()};$('#articleTitle').oninput=()=>{articleDirty=true;window.__wywArticleDirty=true;window.__wywSaveCurrent=save;$('#crumb').textContent='ARTICLE / '+($('#articleTitle').value||'未命名文章').toUpperCase();$('#saveState').textContent='有尚未保存的變更，請按「立即保存」'};
 $('#saveArticle').onclick=()=>{clearTimeout(saveTimer);if(save())setReading(true)};
 $('#backArticle').onclick=()=>returnToPrevious(()=>{if(a.characterprofileId){activeEncyclopedia=a.characterprofileId;encyclopediaEditing=false;renderEncyclopediaEntry()}else if(a.roleId){activeRole=a.roleId;renderRole()}else if(a.cpId||a.bookId){activeBook=a.cpId||a.bookId;renderBook()}else if(articleWorldId(a)){activeWorld=articleWorldId(a);{const _w=db.worlds.find(x=>x.id===articleWorldId(a));if(_w)_w.profileEditing=false;}renderWorld()}else if(a.folderId)renderFolder(a.folderId);else go('worlds')});
 $('#deleteArticle').onclick=()=>{
