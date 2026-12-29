@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="e26c868a4da9">
+<meta name="wyw-build" content="b532a1051643">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5347,17 +5347,30 @@ html body .quickbar-drawer-back .quickbar-top-close{
    改為閱讀模式一律隱藏兩者，只在編輯模式顯示；A、B、手機電腦都做。 */
 html body .editor-wrap.reading-mode .desktop-quickbar{display:none!important}
 html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important}
-/* 電腦版文章目錄恢復顯示（造物主 2026-12-29 指出不見了）：
-   原程式目錄要文章框右邊空出 205px 以上才顯示，文章框太寬時
-   右邊沒空間、目錄就整塊消失。改為電腦版閱讀模式先把文章框
-   讓出右邊 250px，目錄固定顯示在右邊（226px 寬、與文章框
-   間隔 24px），不蓋住文章；手機版維持原本的目錄按鈕。 */
-@media(min-width:821px){
- html body .editor-wrap.reading-mode{width:calc(100% - 250px);box-sizing:border-box}
- html body .editor-wrap.reading-mode #articleToc{
-  display:block!important;position:fixed!important;
-  right:24px!important;left:auto!important;top:92px!important;
-  width:226px!important;max-width:226px!important;
+/* 電腦版目錄全面恢復顯示（造物主 2026-12-29 指出文章目錄不見、
+   其他頁面也找不到，電腦網站目錄都不見了）：原程式四種目錄
+   （文章 #articleToc、角色 #encyDetailToc、書籍／CP
+   #bookDetailToc、世界／百業 #worldProfileToc）都要內容框右邊
+   空出 205px 以上才顯示（JS available>=205 且視窗 >1100px），
+   電腦版內容框太寬、右邊沒空間，目錄就整塊消失。改為電腦版
+   （>1100px，與原程式目錄斷點一致）先把內容框讓出右邊 229px，
+   目錄固定顯示在右邊（205px 寬、原程式寬度），不蓋住內容；讓出空間後
+   JS 的 available 檢查也會通過、is-visible 正常加上。文章目錄
+   維持原設計只在閱讀模式顯示；手機／平板（<=1100px）維持原本
+   的目錄按鈕，不受影響。A、B 都做。 */
+@media(min-width:1101px){
+ html body .content:has(.ency-detail-wrap,.editor-wrap.reading-mode){
+  max-width:none;padding-right:24px}
+ html body .editor-wrap.reading-mode,
+ html body .ency-detail-wrap{
+  width:calc(100% - 229px);max-width:1120px;
+  margin-left:auto;margin-right:229px;box-sizing:border-box}
+ html body .editor-wrap.reading-mode #articleToc,
+ html body .ency-detail-wrap>.ency-detail-toc{
+  display:block!important;visibility:visible!important;
+  position:fixed!important;
+  right:24px!important;left:auto!important;top:92px;
+  width:205px!important;max-width:205px!important;
   max-height:calc(100vh - 116px)!important;overflow-x:hidden!important;
   overflow-y:auto!important;background:var(--surface)!important;
   border:1px solid var(--line)!important;border-radius:14px!important;
@@ -6234,7 +6247,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='e26c868a4da9';
+var BUILD_STAMP='b532a1051643';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
