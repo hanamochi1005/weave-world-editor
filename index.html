@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="45e2cc1662c2">
+<meta name="wyw-build" content="c56124dc76ff">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5299,6 +5299,9 @@ window.__wywNativeDialog={queueLength:function(){return queue.length;}};
 // 存進該筆 history state，重新整理與上一頁／下一頁回來都保留；
 // 重新整理直接回到文章、沒有開啟處紀錄時，依文章所屬區域還原完整層。
 // 從另一篇文章開新文章時，前一篇的完整層＋前一篇標題接在前面。
+// 源初觀測只是入口、不是文章所屬區域：從源初觀測開文章時不用
+// OBSERVATORY，改依文章所屬區域（角色／書籍／CP／世界／百業）
+// 顯示完整層，例如 WORKSPACE／CHARACTERS／弗洛米塔／文章標題。
 // 原程式用 textContent 寫 #crumb，這裡用 MutationObserver 監看、
 // 拆成按鈕，不改原程式寫法。
 var PAGE_MAP={HOME:'home',OBSERVATORY:'observatory',BOOKS:'books',
@@ -5426,6 +5429,14 @@ function cloneArea(area){
  // 舊版存下的區域沒有 trail：依種類還原完整層，不再顯示 ARTICLE
  return makeArea(area.kind,area.id||null,area.label,area.page||null,area.trail);
 }
+// 源初觀測不是文章所屬區域：舊版存下的 OBSERVATORY trail 一律不用，
+// 改依文章所屬區域還原（見 deriveArticleArea 的 preferOwner）。
+function isObservatoryArea(area){
+ if(!validArea(area))return false;
+ if(area.kind==='page'&&area.page==='observatory')return true;
+ return !!(area.trail&&area.trail.some(function(seg){
+  return seg&&seg.label==='OBSERVATORY';}));
+}
 // 從非文章頁的路徑記下「目前區域」與完整層，文章從這裡開就接在後面：
 // 例如角色頁 WORKSPACE／CHARACTERS／布萊希特，文章就顯示
 // WORKSPACE／CHARACTERS／布萊希特／文章標題。
@@ -5470,7 +5481,7 @@ function areaFromSegments(segments){
   [{label:segments[0]},{label:segments[1]||segments[0],area:true}]);
 }
 // 重新整理直接回到文章、沒有開啟處時，依文章所屬區域還原完整層。
-function deriveArticleArea(articleId,title){
+function deriveArticleArea(articleId,title,preferOwner){
  var data=getDb(),article=null;
  if(data){
   article=findItem(data.articles,articleId);
@@ -5483,18 +5494,26 @@ function deriveArticleArea(articleId,title){
  }
  if(data&&article){
   var folder=findItem(data.folders,article.folderId);
-  if(article.characterprofileId){
-   var entry=findItem(data.encyclopediaEntries,article.characterprofileId);
+  // 從源初觀測開文章（preferOwner）：文章若放在資料夾裡，所屬區域
+  // 取資料夾的擁有者（角色／書籍／CP／世界／百業），不顯示資料夾層，
+  // 更不顯示 OBSERVATORY。其他入口維持原還原順序。
+  var ownerId=function(field){
+   return article[field]||(preferOwner&&folder?folder[field]:null)||null;};
+  var characterprofileId=ownerId('characterprofileId');
+  if(characterprofileId){
+   var entry=findItem(data.encyclopediaEntries,characterprofileId);
    if(entry)return makeArea('encyclopedia',entry.id,upperName(entry,'未命名角色'));
   }
-  if(article.roleId){
-   var role=findItem(data.roles,article.roleId);
+  var roleId=ownerId('roleId');
+  if(roleId){
+   var role=findItem(data.roles,roleId);
    if(role)return makeArea('role',role.id,upperName(role,'未命名角色'));
   }
-  var bookId=article.cpId||article.bookId;
+  var cpId=ownerId('cpId');
+  var bookId=cpId||ownerId('bookId');
   if(bookId){
    var book=findItem(data.books,bookId);
-   if(book)return makeArea(book.cpDatabase||article.cpId?'cp':'book',
+   if(book)return makeArea(book.cpDatabase||cpId?'cp':'book',
     book.id,upperName(book,book.cpDatabase?'未命名 CP':'未命名書籍'));
   }
   var worldId=article.worldId||(folder&&folder.worldId);
@@ -5551,7 +5570,8 @@ function storeArticleArea(articleId,area){
  try{
   var state=history.state;
   if(!state||state.view!=='editor'||(articleId&&state.id!==articleId))return;
-  if(validArea(state.wywArticleArea))return;
+  if(validArea(state.wywArticleArea)&&
+     !isObservatoryArea(state.wywArticleArea))return;
   var next={};
   Object.keys(state).forEach(function(k){next[k]=state[k];});
   next.wywArticleArea=cloneArea(area);
@@ -5660,7 +5680,8 @@ function enhance(){
      lastAreaRaw!==raw&&getDb()){
    // 迎賓頁沒有文章入口，不記成開啟區域：重新整理直達文章時
    // 主程式會先渲染迎賓頁，不能因此把區域誤記成夢之開端。
-   lastArea=segments[1]==='HOME'?null:areaFromSegments(segments);
+   lastArea=(segments[1]==='HOME'||segments[1]==='OBSERVATORY')?null:
+    areaFromSegments(segments);
    lastAreaRaw=raw;lastArticle=null;lastArticleArea=null;
   }
   return;
@@ -5668,26 +5689,34 @@ function enhance(){
  var area=null;
  if(isArticle){
   var title=segments[1];
+  // 從源初觀測進來（或舊版把 OBSERVATORY 存進 history）：不用
+  // OBSERVATORY，依文章所屬區域還原完整層。
+  var fromObservatory=lastAreaRaw==='WORKSPACE / OBSERVATORY';
   area=storedArticleArea(articleId);
-  if(!area&&lastArticleArea&&articleId&&lastArticleArea.id===articleId){
+  if(isObservatoryArea(area)){area=null;fromObservatory=true;}
+  if(!area&&lastArticleArea&&articleId&&lastArticleArea.id===articleId&&
+     !isObservatoryArea(lastArticleArea.area)){
    // 同一篇文章改標題／保存後主程式重寫路徑：沿用剛才的完整層
    area=cloneArea(lastArticleArea.area);
   }
   if(!area&&lastArticle&&lastArticle.id&&articleId&&
-     lastArticle.id!==articleId){
+     lastArticle.id!==articleId&&
+     !(lastArticle.trail||[]).some(function(seg){
+      return seg&&seg.label==='OBSERVATORY';})){
    // 從另一篇文章裡開這篇：前一篇的完整層＋前一篇標題接在前面
    var prevTrail=(lastArticle.trail||[]).concat(
     [{label:lastArticle.title,area:true}]);
    area=makeArea('article',lastArticle.id,lastArticle.title,null,prevTrail);
   }
-  if(!area&&lastArea)area=cloneArea(lastArea);
-  if(!area)area=deriveArticleArea(articleId,title);
+  if(!area&&lastArea&&!isObservatoryArea(lastArea))area=cloneArea(lastArea);
+  if(!area)area=deriveArticleArea(articleId,title,fromObservatory);
   storeArticleArea(articleId,area);
   segments=area.trail.map(function(seg){return seg.label;}).concat([title]);
   lastArticle={id:articleId,title:title,trail:area.trail};
   lastArticleArea={id:articleId,area:cloneArea(area)};
  }else if(getDb()){
-  lastArea=segments[1]==='HOME'?null:areaFromSegments(segments);
+  lastArea=(segments[1]==='HOME'||segments[1]==='OBSERVATORY')?null:
+   areaFromSegments(segments);
   lastAreaRaw=raw;lastArticle=null;lastArticleArea=null;
  }
  rendering=true;
@@ -5974,7 +6003,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='45e2cc1662c2';
+var BUILD_STAMP='c56124dc76ff';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
