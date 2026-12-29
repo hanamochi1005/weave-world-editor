@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="252a7c9f3b83">
+<meta name="wyw-build" content="8720d28fb435">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -3767,6 +3767,28 @@ html body .palette-card .palette-row button{flex:1 1 0!important;min-width:0}
 html body #insertTools{display:none!important}
 html body .quickbar-settings-list>.quickbar-action-hide-desktop{display:block!important}
 }
+/* 電腦版編輯模式兩正文間分隔線可拖動調整高度（造物主 2026-12-29 指定）：
+   拖動分隔線調整正文／正文二編輯區高度（往下拖正文變高、正文二變矮，
+   反之亦然；任一區到下限 160px 後再拖就整體變高），高度存在這台裝置
+   本機（wyw_editor_article_split_heights_v1），下次開文章照樣套用，
+   雙擊分隔線還原預設。只進 A 電腦版編輯模式；手機版維持原樣
+   （分隔線只是實體線、編輯區高度不套用本機紀錄），閱讀模式不套用。 */
+@media(min-width:821px){
+.editor-wrap:not(.reading-mode) #editorBody:not(.preview-only) #source{
+ height:var(--wyw-article-source-h,55vh);min-height:160px;resize:none}
+.editor-wrap:not(.reading-mode) #editorBody:not(.preview-only) #source2{
+ height:var(--wyw-article-source2-h,260px);min-height:160px;resize:none}
+.editor-wrap:not(.reading-mode) .article-content2-divider{
+ height:11px;margin:-5px 0;border-top:0;position:relative;z-index:2;
+ cursor:ns-resize;touch-action:none;background:linear-gradient(
+ to bottom,transparent 5px,var(--line) 5px,var(--line) 6px,transparent 6px)}
+.editor-wrap:not(.reading-mode) .article-content2-divider:hover,
+.editor-wrap:not(.reading-mode) .article-content2-divider:focus-visible{
+ background:linear-gradient(to bottom,transparent 4px,var(--accent) 4px,
+ var(--accent) 7px,transparent 7px);outline:none}
+body.wyw-split-dragging{cursor:ns-resize!important;user-select:none!important}
+body.wyw-split-dragging *{cursor:ns-resize!important}
+}
 </style>
 <script id="wyw-github-sync">
 (function(){
@@ -5183,6 +5205,100 @@ if(state.uploadLocalOnStart)setTimeout(function(){saveNow();},800);
 setTimeout(function(){processFontSync();},1200);
 })();
 </script>
+<script id="wyw-article-split-height">
+(function(){
+'use strict';
+// 電腦版編輯模式：拖動正文與正文二之間的分隔線調整兩區高度並記住。
+// 高度只存這台裝置本機，不進同步資料；手機版（<=820px）不套用、
+// 不拖動，維持原樣。閱讀模式分隔線只是實體線，不可拖。
+var KEY='wyw_editor_article_split_heights_v1',MIN=160,MAX=2400;
+var mq=window.matchMedia('(min-width:821px)');
+function clamp(v){return Math.max(MIN,Math.min(MAX,Math.round(v)))}
+function apply(h){
+ if(!h)return;
+ if(h.source)document.documentElement.style.setProperty(
+  '--wyw-article-source-h',clamp(h.source)+'px');
+ if(h.source2)document.documentElement.style.setProperty(
+  '--wyw-article-source2-h',clamp(h.source2)+'px');
+}
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}
+ catch(e){return null}}
+function save(h){try{localStorage.setItem(KEY,JSON.stringify(h))}catch(e){}}
+apply(load());
+function parts(divider){
+ var wrap=divider.closest('.editor-wrap');
+ if(!wrap||wrap.classList.contains('reading-mode'))return null;
+ var body=wrap.querySelector('#editorBody');
+ if(!body||body.classList.contains('preview-only')||
+    body.classList.contains('reader-active'))return null;
+ var src=body.querySelector('#source'),src2=body.querySelector('#source2');
+ return src&&src2?{src:src,src2:src2}:null;
+}
+function enhance(){
+ document.querySelectorAll('.article-content2-divider').forEach(function(d){
+  if(!parts(d))return;
+  d.setAttribute('role','separator');
+  d.setAttribute('aria-orientation','horizontal');
+  d.setAttribute('aria-label','拖動調整正文與正文二高度');
+  d.title='拖動調整正文與正文二高度，雙擊還原預設';
+  if(mq.matches)d.tabIndex=0;else d.removeAttribute('tabindex');
+ });
+}
+function setHeights(srcH,src2H){
+ var h={source:clamp(srcH),source2:clamp(src2H)};
+ apply(h);return h;
+}
+document.addEventListener('pointerdown',function(e){
+ if(!mq.matches||e.button!==0)return;
+ var divider=e.target.closest&&e.target.closest('.article-content2-divider');
+ if(!divider)return;
+ var p=parts(divider);if(!p)return;
+ e.preventDefault();
+ var startY=e.clientY,
+     startH=p.src.getBoundingClientRect().height,
+     start2H=p.src2.getBoundingClientRect().height,last=null;
+ document.body.classList.add('wyw-split-dragging');
+ try{divider.setPointerCapture(e.pointerId)}catch(err){}
+ function move(ev){
+  var dy=ev.clientY-startY;
+  last=setHeights(startH+dy,start2H-dy);
+ }
+ function up(){
+  divider.removeEventListener('pointermove',move);
+  divider.removeEventListener('pointerup',up);
+  divider.removeEventListener('pointercancel',up);
+  document.body.classList.remove('wyw-split-dragging');
+  if(last)save(last);
+ }
+ divider.addEventListener('pointermove',move);
+ divider.addEventListener('pointerup',up);
+ divider.addEventListener('pointercancel',up);
+});
+document.addEventListener('dblclick',function(e){
+ if(!mq.matches)return;
+ var divider=e.target.closest&&e.target.closest('.article-content2-divider');
+ if(!divider||!parts(divider))return;
+ e.preventDefault();
+ document.documentElement.style.removeProperty('--wyw-article-source-h');
+ document.documentElement.style.removeProperty('--wyw-article-source2-h');
+ try{localStorage.removeItem(KEY)}catch(err){}
+});
+document.addEventListener('keydown',function(e){
+ if(!mq.matches||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;
+ var divider=e.target.closest&&e.target.closest('.article-content2-divider');
+ if(!divider)return;
+ var p=parts(divider);if(!p)return;
+ e.preventDefault();
+ var dy=e.key==='ArrowDown'?24:-24;
+ save(setHeights(p.src.getBoundingClientRect().height+dy,
+                 p.src2.getBoundingClientRect().height-dy));
+});
+if(document.readyState==='loading')
+ document.addEventListener('DOMContentLoaded',enhance);else enhance();
+new MutationObserver(enhance).observe(document.body,
+ {childList:true,subtree:true});
+})();
+</script>
 
 <style id="wyw-common-style">
 /* A、B 關閉按鈕只要叉叉：透明底、無邊框圓圈、無陰影
@@ -6045,7 +6161,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='252a7c9f3b83';
+var BUILD_STAMP='8720d28fb435';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
