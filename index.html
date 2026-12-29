@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="32c2a4a9f4eb">
+<meta name="wyw-build" content="8406cd9a8f2b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6369,7 +6369,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='32c2a4a9f4eb';
+var BUILD_STAMP='8406cd9a8f2b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7630,7 +7630,7 @@ $('#encyExportSite').onclick=()=>exportCharacterProfile(entry,'characterprofile'
   const encClosePanel=()=>{const back=$('#modalBack');back.classList.remove('quickbar-drawer-back');wywGuardBypass=true;closeModal();wywGuardBypass=false};
   const encPanel=(title,html,ready)=>{const back=$('#modalBack'),modal=back.querySelector('.modal');back.classList.add('quickbar-drawer-back');$('#modalTitle').textContent=title;$('#modalFields').innerHTML=html;$('#modalSave').style.display='none';$('#modalCancel').textContent='關閉';$('#modalCancel').onclick=encClosePanel;modal?.querySelector('.quickbar-top-close')?.remove();const close=document.createElement('button');close.type='button';close.className='quickbar-top-close';close.setAttribute('aria-label','關閉');close.textContent='×';close.onclick=encClosePanel;modal?.appendChild(close);back.style.display='flex';ready?.()};
   const encOpenMenu=()=>encPanel('快捷工具菜單','<div class="quickbar-settings-list"><button type="button" class="quickbar-setting-action" id="encIndent">在首段添加縮排</button><button type="button" class="quickbar-setting-action" id="encRemoveIndent">去除首段縮排</button><button type="button" class="quickbar-setting-action" id="encEnglishSpace">中英文之間插入空格</button><button type="button" class="quickbar-setting-action" id="encAddImage">添加圖片</button><button type="button" class="quickbar-setting-action" id="encAddLink">添加網址</button><button type="button" class="quickbar-setting-action" id="encAddCollapse">添加收納區塊</button><button type="button" class="quickbar-setting-action" id="encAddRole">添加顏色文字</button><button type="button" class="quickbar-setting-action" id="encPickColor">選擇顏色</button></div>',()=>{
-   $('#encIndent').onclick=()=>{encSrc.value=encSrc.value.split('\n').map(x=>x.trim()?(/^　　/.test(x)?x:'　　'+x):x).join('\n');encRemember();encClosePanel()};
+   $('#encIndent').onclick=()=>{encSrc.value=encSrc.value.split('\n').map(x=>x.trim()?((/^　　/.test(x)||/^\s*(?:-{3,}|#{1,4})/.test(x))?x:'　　'+x):x).join('\n');encRemember();encClosePanel()};
    $('#encRemoveIndent').onclick=()=>{encSrc.value=encSrc.value.split('\n').map(x=>x.replace(/^(?:　　|　|[\t ]+)/,'')).join('\n');encRemember();encClosePanel()};
    $('#encEnglishSpace').onclick=()=>{encSrc.value=encSrc.value.replace(/([\u3400-\u9fff])([A-Za-z0-9])/g,'$1 $2').replace(/([A-Za-z0-9])([\u3400-\u9fff])/g,'$1 $2');encRemember();encClosePanel()};
    $('#encAddImage').onclick=()=>{encClosePanel();openImageInsertDialog(md=>encInsert(md))};
@@ -8600,7 +8600,7 @@ if(editing){
   const worldClosePanel=()=>{const back=$('#modalBack');back.classList.remove('quickbar-drawer-back');wywGuardBypass=true;closeModal();wywGuardBypass=false};
   const worldPanel=(title,html,ready)=>{const back=$('#modalBack'),modal=back.querySelector('.modal');back.classList.add('quickbar-drawer-back');$('#modalTitle').textContent=title;$('#modalFields').innerHTML=html;$('#modalSave').style.display='none';$('#modalCancel').textContent='關閉';$('#modalCancel').onclick=worldClosePanel;modal?.querySelector('.quickbar-top-close')?.remove();const close=document.createElement('button');close.type='button';close.className='quickbar-top-close';close.setAttribute('aria-label','關閉');close.textContent='×';close.onclick=worldClosePanel;modal?.appendChild(close);back.style.display='flex';ready?.()};
   const worldOpenMenu=()=>worldPanel('快捷工具菜單','<div class="quickbar-settings-list"><button type="button" class="quickbar-setting-action" id="worldIndent">在首段添加縮排</button><button type="button" class="quickbar-setting-action" id="worldRemoveIndent">去除首段縮排</button><button type="button" class="quickbar-setting-action" id="worldEnglishSpace">中英文之間插入空格</button><button type="button" class="quickbar-setting-action" id="worldAddImage">添加圖片</button><button type="button" class="quickbar-setting-action" id="worldAddLink">添加網址</button><button type="button" class="quickbar-setting-action" id="worldAddCollapse">添加收納區塊</button><button type="button" class="quickbar-setting-action" id="worldAddRole">添加顏色文字</button></div>',()=>{
-   $('#worldIndent').onclick=()=>{worldSrc.value=worldSrc.value.split('\n').map(x=>x.trim()?(/^　　/.test(x)?x:'　　'+x):x).join('\n');worldRemember();worldClosePanel()};
+   $('#worldIndent').onclick=()=>{worldSrc.value=worldSrc.value.split('\n').map(x=>x.trim()?((/^　　/.test(x)||/^\s*(?:-{3,}|#{1,4})/.test(x))?x:'　　'+x):x).join('\n');worldRemember();worldClosePanel()};
    $('#worldRemoveIndent').onclick=()=>{worldSrc.value=worldSrc.value.split('\n').map(x=>x.replace(/^(?:　　|　|[\t ]+)/,'')).join('\n');worldRemember();worldClosePanel()};
    $('#worldEnglishSpace').onclick=()=>{worldSrc.value=worldSrc.value.replace(/([\u3400-\u9fff])([A-Za-z0-9])/g,'$1 $2').replace(/([A-Za-z0-9])([\u3400-\u9fff])/g,'$1 $2');worldRemember();worldClosePanel()};
    $('#worldAddImage').onclick=()=>{worldClosePanel();openImageInsertDialog(md=>worldInsert(md))};
