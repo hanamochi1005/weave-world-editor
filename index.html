@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="d3032161c288">
+<meta name="wyw-build" content="597dfc48dab3">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6012,7 +6012,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='d3032161c288';
+var BUILD_STAMP='597dfc48dab3';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7746,6 +7746,7 @@ $$('[data-up-role-folder],[data-down-role-folder]').forEach(x=>x.onclick=()=>{le
 
 $('#deleteRole').onclick=()=>showConfirmDialog('確認刪除角色空間',`確定要將角色「${b.name}」及其資料夾、文章移至回收桶嗎？`,()=>{let fs=db.folders.filter(x=>x.roleId===b.id),fids=fs.map(x=>x.id),arts=db.articles.filter(a=>a.roleId===b.id||fids.includes(a.folderId));pushTrash('role',b,{folders:fs,articles:arts,links:db.links.filter(l=>!fids.length||fids.includes(l.folderId)||l.target===b.id)});db.roles=db.roles.filter(x=>x.id!==b.id);db.folders=db.folders.filter(x=>x.roleId!==b.id);db.articles=db.articles.filter(a=>a.roleId!==b.id&&!fids.includes(a.folderId));recordWordChange(arts,[]);db.links=db.links.filter(l=>!fids.includes(l.folderId)&&l.target!==b.id);persist();go('roles')});
 }
+function createBookArticle(bookId,folderId,isCP){const ownerField=isCP?'cpId':'bookId';let a={id:id(),[ownerField]:bookId,folderId:folderId||null,title:'未命名文章',content:'',created:now(),updated:now(),order:db.articles.filter(x=>x[ownerField]===bookId&&((x.folderId||null)===(folderId||null))).length};db.articles.push(a);persist();openArticle(a.id,false)}
 function createRoleArticle(roleId,folderId){let a={id:id(),roleId,folderId:folderId||null,title:'未命名文章',content:'',created:now(),updated:now(),order:db.articles.filter(x=>x.roleId===roleId&&((x.folderId||null)===(folderId||null))).length};db.articles.push(a);persist();openArticle(a.id,false)}
 function articleCategory(a){return a.characterprofileId?'roles':a.roleId?'role':a.cpId?'cp':a.bookId?'book':(a.worldId||db.folders.find(f=>f.id===a.folderId)?.worldId)?'world':null}
 function articleParentOwnerId(a,field){return a?.[field]||db.folders.find(f=>f.id===a?.folderId)?.[field]||null}
