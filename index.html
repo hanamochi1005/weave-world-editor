@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="73fb124b3abf">
+<meta name="wyw-build" content="31a186df7436">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5360,6 +5360,23 @@ html body .quickbar-drawer-back .quickbar-top-close{
    改為閱讀模式一律隱藏兩者，只在編輯模式顯示；A、B、手機電腦都做。 */
 html body .editor-wrap.reading-mode .desktop-quickbar{display:none!important}
 html body:has(.editor-wrap.reading-mode) .mobile-quickbar{display:none!important}
+/* 角色／世界／補充資料工具列位置跑掉遮文字（造物主 2026-12-29 截圖：
+   角色介紹編輯框工具列不在框頂、浮在文字上方遮住第一行）：
+   原因 A 層把所有 .desktop-quickbar 改 sticky top:72px，頁面稍微
+   捲動時工具列黏在頂欄下方、相對編輯框往下滑，蓋住框內第一行字，
+   框頂還留一片空白。文章工具列固定是造物主指定（往下滑被吃掉），
+   維持 sticky；角色（#encyDesktopQuickbar）、補充資料
+   （#suppDesktopQuickbar）在 .ency-editor-frame 內、世界／百業
+   （#worldDesktopQuickbar）在介紹編輯區上方，改回 static 貼齊
+   編輯框頂端、不浮動不遮字。編輯框 overflow 一併回到原程式
+   hidden，圓角裁切恢復（sticky 才需要 visible）。A、B 都做，
+   B 唯讀本來不顯示工具列、規則無副作用；手機版不套用。 */
+@media(min-width:821px){
+ html body .ency-editor-frame{overflow:hidden}
+ html body .ency-editor-frame>.desktop-quickbar,
+ html body #worldDesktopQuickbar{
+  position:static!important;top:auto!important}
+}
 /* 電腦版左側菜單收窄（造物主 2026-12-29 指定左側菜單寬度可再窄
    一點、右邊目錄有空間）：原程式 .app 左欄 258px，改為 220px，
    多出 38px 給中間內容與右邊目錄，目錄固定右側 205px＋間隔
@@ -6369,7 +6386,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='73fb124b3abf';
+var BUILD_STAMP='31a186df7436';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
