@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="26d35ede9fcb">
+<meta name="wyw-build" content="33006cff686d">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='26d35ede9fcb';
+var BUILD_STAMP='33006cff686d';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6833,13 +6833,13 @@ function matchFilter(t){
  if(filter==='linked')return !!(t.linkKind&&t.linkId&&linkLabel(t));
  return true;
 }
-function openPicker(title,items,onPick,placeholder){
+function openPicker(title,items,onPick,placeholder,searchable){
  var back=document.createElement('div');
  back.style.cssText='position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:18px;z-index:60';
  back.innerHTML='<div style="width:min(540px,100%);max-height:82dvh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:18px 16px;box-sizing:border-box;box-shadow:0 20px 70px #0003">'+
   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong style="font-size:18px">'+esc(title)+'</strong>'+
   '<button type="button" data-picker-close aria-label="關閉" style="background:none;border:none;font-size:20px;cursor:pointer;color:inherit;padding:4px 8px">×</button></div>'+
-  '<div class="field" style="margin-bottom:10px"><input type="search" data-picker-search placeholder="'+esc(placeholder||'搜尋名稱…')+'"></div>'+
+  (searchable===false?'':'<div class="field" style="margin-bottom:10px"><input type="search" data-picker-search placeholder="'+esc(placeholder||'搜尋名稱…')+'"></div>')+
   '<div data-picker-list style="overflow:auto;min-height:0"></div></div>';
  document.body.appendChild(back);
  var list=back.querySelector('[data-picker-list]'),
@@ -6848,17 +6848,17 @@ function openPicker(title,items,onPick,placeholder){
  back.querySelector('[data-picker-close]').onclick=close;
  back.addEventListener('click',function(e){if(e.target===back)close();});
  function draw(){
-  var q=search.value.trim().toLowerCase();
+  var q=search?search.value.trim().toLowerCase():'';
   var rows=items.filter(function(x){
    return !q||(x.label+' '+(x.sub||'')).toLowerCase().indexOf(q)>=0;});
   list.innerHTML=rows.length?rows.map(function(x,i){
-   return '<button type="button" data-picker-i="'+items.indexOf(x)+'" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:13px 4px;cursor:pointer;font:inherit;color:inherit">'+
+   return '<button type="button" data-picker-i="'+items.indexOf(x)+'" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;min-height:0;padding:12px 4px;cursor:pointer;font:inherit;color:inherit">'+
     esc(x.label)+(x.sub?'<div class="muted" style="font-size:12px;margin-top:2px">'+esc(x.sub)+'</div>':'')+'</button>';}).join('')
    :'<p class="muted">找不到符合的。</p>';
   list.querySelectorAll('[data-picker-i]').forEach(function(b){
    b.onclick=function(){var x=items[+b.dataset.pickerI];close();onPick(x);};});
  }
- search.oninput=draw;draw();search.focus();
+ if(search){search.oninput=draw;search.focus();}draw();
 }
 function renderList(v){
  var list=todos().slice().sort(function(a,b){
@@ -6939,7 +6939,7 @@ function renderEdit(v){
   openPicker('關聯主分類',
    [{id:'',label:'不關聯'}].concat(Object.keys(kindNames).map(function(k){
     return{id:k,label:kindNames[k]};})),
-   function(x){curKind=x.id;curTarget='';curArticle='';drawLink();},'搜尋分類…');};
+   function(x){curKind=x.id;curTarget='';curArticle='';drawLink();},'',false);};
  targetBtn.onclick=function(){
   openPicker(kindLabels[curKind],
    linkPools(curKind).map(function(x){
