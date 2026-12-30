@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="96467e12962c">
+<meta name="wyw-build" content="70b0720a3303">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='96467e12962c';
+var BUILD_STAMP='70b0720a3303';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6806,7 +6806,8 @@ enhance();
 .wyw-todo-row{display:flex;gap:14px;align-items:center;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:10px 0}
 .wyw-todo-check{flex:none;width:22px;height:22px;border:2px solid var(--accent);border-radius:50%;background:none;cursor:pointer;margin-top:2px;padding:0;color:var(--bg);font-size:12px;line-height:1}
 .wyw-todo-check.done{background:var(--ink);border-color:var(--ink)}
-.wyw-todo-title{font-weight:700;cursor:pointer;background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left}
+.wyw-todo-title{font-weight:700;cursor:pointer;background:none;border:none;padding:0;font:inherit;font-size:24px;line-height:1.3;color:inherit;text-align:left;display:block;margin-top:4px}
+.wyw-todo-linkname{display:block;background:none;border:none;padding:0;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;text-align:left;margin-top:2px}
 .wyw-todo-done-title{text-decoration:line-through;opacity:.55}
 .wyw-todo-chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11px;color:var(--muted);margin:5px 4px 0 0;background:none;font:inherit}
 button.wyw-todo-chip{cursor:pointer}
@@ -6893,11 +6894,11 @@ function rowHtml(t){
  var link=linkLabel(t);
  return '<div class="wyw-todo-row" data-todo-open="'+esc(t.id)+'" style="cursor:pointer">'+
   '<button type="button" class="wyw-todo-check'+(t.done?' done':'')+'" data-todo-toggle="'+esc(t.id)+'" aria-label="'+(t.done?'標記未完成':'標記完成')+'">'+(t.done?'✓':'')+'</button>'+
-  '<div style="min-width:0"><button type="button" class="wyw-todo-title'+(t.done?' wyw-todo-done-title':'')+'" data-todo-open-title="'+esc(t.id)+'">'+esc(t.title||'未命名待辦')+'</button>'+
-  '<div>'+(t.priority?'<span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':t.priority==='P2'?' wyw-todo-p2':'')+'">'+esc(t.priority)+'</span>':'')+
-  dueChip(t)+
-  (link?'<button type="button" class="wyw-todo-chip" data-todo-link="'+esc(t.id)+'">'+esc(link)+'</button>':'')+
-  '</div></div></div>';
+  '<div style="min-width:0"><div>'+(t.priority?'<span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':t.priority==='P2'?' wyw-todo-p2':'')+'">'+esc(t.priority)+'</span>':'')+
+  dueChip(t)+(link?'<span class="wyw-todo-chip">'+esc(link.split('：')[0].replace('✒ ',''))+'</span>':'')+'</div>'+
+  '<button type="button" class="wyw-todo-title'+(t.done?' wyw-todo-done-title':'')+'" data-todo-open-title="'+esc(t.id)+'">'+esc(t.title||'未命名待辦')+'</button>'+
+  (link?'<button type="button" class="wyw-todo-linkname" data-todo-link="'+esc(t.id)+'">'+esc(link.split('：').slice(1).join('：'))+'</button>':'')+
+  '</div></div>';
 }
 function matchFilter(t){
  if(filter==='all')return true;
@@ -9551,7 +9552,7 @@ v.innerHTML=header('PREFERENCES / SETTINGS','偏好設定','調整專屬於你�
 
 </div></section>
 <section class="card setting-section-v4" id="settings-system">
-<div style="text-align:center;padding:18px 12px 22px"><div style="font-size:24px;font-weight:700;letter-spacing:3px">織寫世界</div><div style="opacity:.65;letter-spacing:4px;font-size:12px;margin:6px 0 14px">WEAVE WORLD</div><div style="display:inline-block;border:1px solid var(--line,#d8c3a5);border-radius:999px;padding:5px 16px;font-size:13px">測試版 v8.68 · <span id="lastUpdatedDate"></span> 更新</div></div></section>
+<div style="text-align:center;padding:18px 12px 22px"><div style="font-size:20px;font-weight:700;letter-spacing:3px">織寫世界</div><div style="opacity:.65;letter-spacing:4px;font-size:12px;margin:6px 0 14px">WEAVE WORLD</div><div style="display:inline-block;border:1px solid var(--line,#d8c3a5);border-radius:999px;padding:5px 16px;font-size:13px">測試版 v8.68 · <span id="lastUpdatedDate"></span> 更新</div></div></section>
 </div></div>`;
 // Settings index navigation: desktop right rail, mobile compact horizontal rail.
 const settingsIndexLinks=$$('[data-settings-target]');
