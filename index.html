@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="768a8fbb9f3e">
+<meta name="wyw-build" content="9113ba32a51f">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='768a8fbb9f3e';
+var BUILD_STAMP='9113ba32a51f';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6881,9 +6881,9 @@ function dueChip(t){
 }
 function rowHtml(t){
  var link=linkLabel(t);
- return '<div class="wyw-todo-row">'+
+ return '<div class="wyw-todo-row" data-todo-open="'+esc(t.id)+'" style="cursor:pointer">'+
   '<button type="button" class="wyw-todo-check'+(t.done?' done':'')+'" data-todo-toggle="'+esc(t.id)+'" aria-label="'+(t.done?'標記未完成':'標記完成')+'">'+(t.done?'✓':'')+'</button>'+
-  '<div style="min-width:0"><button type="button" class="wyw-todo-title'+(t.done?' wyw-todo-done-title':'')+'" data-todo-edit="'+esc(t.id)+'">'+esc(t.title||'未命名待辦')+'</button>'+
+  '<div style="min-width:0"><button type="button" class="wyw-todo-title'+(t.done?' wyw-todo-done-title':'')+'" data-todo-open-title="'+esc(t.id)+'">'+esc(t.title||'未命名待辦')+'</button>'+
   (t.note?'<div class="muted" style="margin-top:2px">'+esc(t.note)+'</div>':'')+
   '<div><span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':'')+'">'+esc(t.priority||'P3')+(t.priority==='P1'?' 優先':'')+'</span>'+
   dueChip(t)+
@@ -6929,6 +6929,27 @@ function openPicker(title,items,onPick,placeholder,searchable,selectedId){
  if(search)search.oninput=draw;
  draw();
 }
+function renderView(v,t){
+ var overlay=document.createElement('div');
+ overlay.style.cssText='position:fixed;inset:0;z-index:30000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(30,24,18,.45);box-sizing:border-box';
+ var link=linkLabel(t);
+ overlay.innerHTML='<section class="card" style="width:min(540px,100%);max-height:88dvh;overflow:auto;box-sizing:border-box">'+
+  '<h3 style="margin-top:0">'+esc(t.title||'未命名待辦')+'</h3>'+
+  (t.note?'<p style="white-space:pre-wrap">'+esc(t.note)+'</p>':'')+
+  '<div><span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':'')+'">'+esc(t.priority||'P3')+(t.priority==='P1'?' 優先':'')+'</span>'+dueChip(t)+
+  (t.due?'<span class="wyw-todo-chip">截止 '+esc(t.due)+'</span>':'')+
+  (link?'<button type="button" class="wyw-todo-chip" data-view-link>'+esc(link)+'</button>':'')+
+  '<span class="wyw-todo-chip">'+(t.done?'已完成':'未完成')+'</span></div>'+
+  '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">'+
+  '<button type="button" data-view-close>關閉</button>'+
+  '<button type="button" class="primary" data-view-edit>編輯</button></div></section>';
+ document.body.appendChild(overlay);
+ overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();});
+ overlay.querySelector('[data-view-close]').onclick=function(){overlay.remove();};
+ overlay.querySelector('[data-view-edit]').onclick=function(){overlay.remove();editId=t.id;renderEdit(v);};
+ var lb=overlay.querySelector('[data-view-link]');
+ if(lb)lb.onclick=function(){overlay.remove();openLink(t);};
+}
 function renderList(v){
  var list=todos().slice().sort(function(a,b){
   return String(a.created||'').localeCompare(String(b.created||''));});
@@ -6948,8 +6969,11 @@ function renderList(v){
  v.querySelectorAll('[data-todo-toggle]').forEach(function(b){
   b.onclick=function(){var t=todos().find(function(x){return x.id===b.dataset.todoToggle;});
    if(t){t.done=!t.done;t.updated=new Date().toISOString();persist();renderList(v);}};});
- v.querySelectorAll('[data-todo-edit]').forEach(function(b){
-  b.onclick=function(){editId=b.dataset.todoEdit;renderEdit(v);};});
+ v.querySelectorAll('[data-todo-open]').forEach(function(row){
+  row.onclick=function(e){
+   if(e.target.closest('[data-todo-toggle],[data-todo-link]'))return;
+   var t=todos().find(function(x){return x.id===row.dataset.todoOpen;});
+   if(t)renderView(v,t);};});
  v.querySelectorAll('[data-todo-link]').forEach(function(b){
   b.onclick=function(){var t=todos().find(function(x){return x.id===b.dataset.todoLink;});
    if(t)openLink(t);};});
