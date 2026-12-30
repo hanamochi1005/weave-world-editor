@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="c81b4fe6b6bc">
+<meta name="wyw-build" content="e2e63445ce67">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='c81b4fe6b6bc';
+var BUILD_STAMP='e2e63445ce67';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6735,8 +6735,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <style id="wyw-todo-style">
 .wyw-todo-tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:4px 0 6px;flex-wrap:wrap}
-.wyw-todo-tab{background:none;border:none;border-bottom:3px solid transparent;border-radius:0;padding:8px 2px;color:var(--muted);cursor:pointer;font:inherit}
-.wyw-todo-tab.on{color:var(--ink);font-weight:700;border-bottom-color:#d98a9e}
+.wyw-todo-tab{background:none;border:none;border-bottom:5px solid transparent;border-radius:0;padding:8px 2px;color:var(--muted);cursor:pointer;font:inherit}
+.wyw-todo-tab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--accent)}
 .wyw-todo-sec{font-weight:700;margin:16px 0 2px}
 .wyw-todo-row{display:flex;gap:12px;align-items:flex-start;padding:13px 2px;border-bottom:1px solid var(--line)}
 .wyw-todo-row:last-child{border-bottom:none}
@@ -6832,7 +6832,7 @@ function renderList(v){
  v.innerHTML=header('WORKSPACE / TODOS','待辦事項','還沒寫完的，先記在這裡。')+
   '<section class="card" style="margin-top:18px"><div class="wyw-todo-tabs">'+tabs+'</div>'+
   '<div class="wyw-todo-sec">未完成 <span class="muted" style="font-weight:400">'+open.length+'</span></div>'+
-  (open.length?open.map(rowHtml).join(''):'<p class="muted">這裡沒有待辦，啾啾。</p>')+
+  (open.length?open.map(rowHtml).join(''):'<p class="muted">這裡沒有待辦。</p>')+
   '<div class="wyw-todo-sec">已完成 <span class="muted" style="font-weight:400">'+done.length+'</span></div>'+
   (done.length?done.map(rowHtml).join(''):'<p class="muted">還沒有完成的待辦。</p>')+
   '<div style="text-align:right;margin-top:14px"><button type="button" class="primary" id="todoAdd">＋ 新增待辦</button></div></section>';
