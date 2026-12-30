@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="92951220b551">
+<meta name="wyw-build" content="59feb4fa8a0b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='92951220b551';
+var BUILD_STAMP='59feb4fa8a0b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6807,7 +6807,7 @@ enhance();
 .wyw-todo-check{flex:none;width:22px;height:22px;border:2px solid var(--accent);border-radius:50%;background:none;cursor:pointer;margin:0;padding:0;color:var(--bg);align-self:center;font-size:12px;line-height:1}
 .wyw-todo-check.done{background:var(--ink);border-color:var(--ink)}
 .wyw-todo-title{font-weight:700;cursor:pointer;background:none;border:none;padding:0;font:inherit;font-size:18px;line-height:1.2;color:inherit;text-align:left;display:block;margin:2px 0;align-self:center}
-.wyw-todo-linkname{display:inline;background:none;border:none;padding:0;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;text-align:left;margin-top:2px}
+.wyw-todo-linkname{display:inline;background:none;border:none;padding:2px 0;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;text-align:left}
 .wyw-todo-done-title{text-decoration:line-through;opacity:.55}
 .wyw-todo-chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11px;color:var(--muted);margin:0 4px 2px 0;background:none;font:inherit}
 button.wyw-todo-chip{cursor:pointer}
@@ -7013,7 +7013,7 @@ function renderList(v){
    var t=todos().find(function(x){return x.id===row.dataset.todoOpen;});
    if(t)renderView(v,t);};});
  v.querySelectorAll('[data-todo-link]').forEach(function(b){
-  b.onclick=function(){var t=todos().find(function(x){return x.id===b.dataset.todoLink;});
+  b.onclick=function(e){e.stopPropagation();var t=todos().find(function(x){return x.id===b.dataset.todoLink;});
    if(t)openLink(t);};});
  var add=v.querySelector('#todoAdd');
  if(add)add.onclick=function(){editId='';renderEdit(v);};
