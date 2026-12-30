@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="8c30a6bb26ea">
+<meta name="wyw-build" content="856dfb6cb37b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='8c30a6bb26ea';
+var BUILD_STAMP='856dfb6cb37b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6799,8 +6799,8 @@ enhance();
 </script>
 
 <style id="wyw-todo-style">
-.wyw-todo-tabs{display:flex;gap:0;justify-content:space-between;border-bottom:2px solid var(--line);margin:0 0 8px;box-shadow:inset 0 -2px 0 var(--line)}
-.wyw-todo-tab{flex:1;text-align:center;background:none;border:none;border-bottom:5px solid transparent;border-radius:0;padding:10px 0;color:var(--ink);cursor:pointer;font:inherit}
+.wyw-todo-tabs{display:flex;gap:0;justify-content:space-between;border-bottom:2px solid var(--line);margin:0 0 8px;box-shadow:inset 0 -2px 0 var(--line);overflow-x:auto}
+.wyw-todo-tab{flex:1;min-width:max-content;white-space:nowrap;text-align:center;background:none;border:none;border-bottom:5px solid transparent;border-radius:0;padding:10px 0;color:var(--ink);cursor:pointer;font:inherit}
 .wyw-todo-tab.on{color:var(--ink);font-weight:650;border-bottom-color:var(--accent)}
 .wyw-todo-sec{font-weight:700;margin:16px 0 2px}
 .wyw-todo-row{display:flex;gap:14px;align-items:center;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:10px 0}
@@ -6891,11 +6891,12 @@ function rowHtml(t){
   '</div></div></div>';
 }
 function matchFilter(t){
- var today=todayKey();
- if(filter==='today')return !t.done&&t.due===today;
- if(filter==='overdue')return !t.done&&t.due&&t.due<today;
+ if(filter==='all')return true;
  if(filter==='linked')return !!(t.linkKind&&t.linkId&&linkLabel(t));
- return true;
+ var kind=t.linkKind;
+ if(kind==='article'){var art=(db.articles||[]).find(function(x){return x.id===t.linkId;});
+  var par=parentOfArticle(art);kind=par?par.kind:'';}
+ return kind===filter;
 }
 function openPicker(title,items,onPick,placeholder,searchable,selectedId){
  var overlay=document.createElement('div');
@@ -6955,7 +6956,7 @@ function renderList(v){
   return String(a.created||'').localeCompare(String(b.created||''));});
  var open=list.filter(function(t){return !t.done&&matchFilter(t);});
  var done=list.filter(function(t){return t.done&&matchFilter(t);});
- var tabs=[['all','全部'],['today','今天'],['overdue','已逾期'],['linked','已關聯']]
+ var tabs=[['all','全部'],['linked','位置'],['book','書籍'],['character','角色'],['cp','CP'],['organization','百業'],['world','世界']]
   .map(function(x){return '<button type="button" class="wyw-todo-tab'+(filter===x[0]?' on':'')+'" data-todo-filter="'+x[0]+'">'+x[1]+'</button>';}).join('');
  v.innerHTML=header('WORKSPACE / TODOS','待辦事項','還沒寫完的，先記在這裡。')+
   '<section style="margin-top:18px"><div style="text-align:right;margin-bottom:12px"><button type="button" class="primary" id="todoAdd">＋ 新增待辦</button></div><div class="wyw-todo-tabs">'+tabs+'</div>'+
