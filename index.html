@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="c98119fc1a50">
+<meta name="wyw-build" content="4181c6653675">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='c98119fc1a50';
+var BUILD_STAMP='4181c6653675';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6901,7 +6901,7 @@ function matchFilter(t){
 function openPicker(title,items,onPick,placeholder,searchable,selectedId){
  var overlay=document.createElement('div');
  overlay.className='modal-back article-role-picker-back';
- overlay.style.display='flex';
+ overlay.style.display='flex';overlay.style.zIndex='30001';
  overlay.innerHTML='<section class="modal article-role-picker" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3>'+
   (searchable===false?'':'<div class="field article-role-search-field"><input type="search" data-picker-search placeholder="'+esc(placeholder||'搜尋名稱…')+'"></div>')+
   '<div class="article-role-options" data-picker-list></div></section>';
@@ -6984,6 +6984,8 @@ function renderEdit(v){
   (t?'<button type="button" class="danger" id="todoDelete">刪除</button>':'<span></span>')+
   '<span><button type="button" id="todoCancel">取消</button> '+
   '<button type="button" class="primary" id="todoSave">保存</button></span></div></section>';
+ document.body.appendChild(overlay);
+ function closeEdit(){overlay.remove();editId=null;renderList(v);}
  var curKind=initKind==='article'?'':initKind,
   curTarget=initKind==='article'?'':initTarget,curArticle=initArticle;
  var kindBtn=overlay.querySelector('#todoLinkKindBtn'),
