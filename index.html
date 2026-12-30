@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="c424f456c2e8">
+<meta name="wyw-build" content="68c5ed319d99">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='c424f456c2e8';
+var BUILD_STAMP='68c5ed319d99';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6803,9 +6803,7 @@ enhance();
 .wyw-todo-tab{background:none;border:none;border-bottom:5px solid transparent;border-radius:0;padding:8px 2px;color:var(--muted);cursor:pointer;font:inherit}
 .wyw-todo-tab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--accent)}
 .wyw-todo-sec{font-weight:700;margin:16px 0 2px}
-.wyw-todo-row{position:relative;display:flex;gap:14px;align-items:center;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:10px 0}
-.wyw-todo-row::before{content:"";position:absolute;left:-33px;top:30px;width:12px;height:12px;border-radius:50%;background:var(--bg,#F1E8D6);border:3px solid var(--accent);box-sizing:border-box}
-.wyw-todo-timeline{border-left:2px solid var(--line);margin:0 0 26px 22px;padding-left:26px}
+.wyw-todo-row{display:flex;gap:14px;align-items:center;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:10px 0}
 .wyw-todo-check{flex:none;width:22px;height:22px;border:2px solid var(--accent);border-radius:50%;background:none;cursor:pointer;margin-top:2px;padding:0;color:var(--bg);font-size:12px;line-height:1}
 .wyw-todo-check.done{background:var(--ink);border-color:var(--ink)}
 .wyw-todo-title{font-weight:700;cursor:pointer;background:none;border:none;padding:0;font:inherit;color:inherit;text-align:left}
@@ -6962,9 +6960,9 @@ function renderList(v){
  v.innerHTML=header('WORKSPACE / TODOS','待辦事項','還沒寫完的，先記在這裡。')+
   '<section style="margin-top:18px"><div style="text-align:right;margin-bottom:12px"><button type="button" class="primary" id="todoAdd">＋ 新增待辦</button></div><div class="wyw-todo-tabs">'+tabs+'</div>'+
   '<div class="wyw-todo-sec">未完成 <span class="muted" style="font-weight:400">'+open.length+'</span></div>'+
-  (open.length?'<div class="wyw-todo-timeline">'+open.map(rowHtml).join('')+'</div>':'<p class="muted">這裡沒有待辦。</p>')+
+  (open.length?open.map(rowHtml).join(''):'<p class="muted">這裡沒有待辦。</p>')+
   '<div class="wyw-todo-sec">已完成 <span class="muted" style="font-weight:400">'+done.length+'</span></div>'+
-  (done.length?'<div class="wyw-todo-timeline">'+done.map(rowHtml).join('')+'</div>':'<p class="muted">還沒有完成的待辦。</p>')+
+  (done.length?done.map(rowHtml).join(''):'<p class="muted">還沒有完成的待辦。</p>')+
   '</section>';
  v.querySelectorAll('[data-todo-filter]').forEach(function(b){
   b.onclick=function(){filter=b.dataset.todoFilter;renderList(v);};});
