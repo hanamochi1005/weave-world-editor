@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="152dffaad1b4">
+<meta name="wyw-build" content="c98119fc1a50">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='152dffaad1b4';
+var BUILD_STAMP='c98119fc1a50';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6968,9 +6968,8 @@ function renderEdit(v){
  }else if(t&&t.linkKind&&t.linkId){initKind=t.linkKind;initTarget=t.linkId;}
  renderList(v);
  var overlay=document.createElement('div');
- overlay.className='modal-back';overlay.style.display='flex';
- overlay.style.zIndex='30000';
- overlay.innerHTML='<section class="modal" role="dialog" aria-modal="true" style="overflow:auto">'+
+ overlay.style.cssText='position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30000;box-sizing:border-box';
+ overlay.innerHTML='<section role="dialog" aria-modal="true" style="width:min(540px,100%);max-height:88dvh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:17px;padding:20px 16px;box-sizing:border-box;box-shadow:0 20px 70px #0003">'+
   '<h3>'+(t?'編輯待辦':'新增待辦')+'</h3>'+
   '<div class="field"><label>標題</label><input id="todoTitle" type="text" value="'+esc(t?t.title||'':'')+'" placeholder="要做什麼？"></div>'+
   '<div class="field"><label>備註</label><textarea id="todoNote" rows="3" placeholder="補充說明（可不填）">'+esc(t?t.note||'':'')+'</textarea></div>'+
