@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="e2e63445ce67">
+<meta name="wyw-build" content="b7d7db7a7df8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='e2e63445ce67';
+var BUILD_STAMP='b7d7db7a7df8';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6757,23 +6757,34 @@ var filter='all',editId=null;
 function todos(){if(!Array.isArray(db.todos))db.todos=[];return db.todos;}
 function todayKey(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};
  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
-function linkOptions(sel){
- var opts=['<option value="">不關聯</option>'];
- function add(kind,label,items,nameFn){(items||[]).forEach(function(x){
-  var val=kind+':'+x.id;
-  opts.push('<option value="'+esc(val)+'"'+(val===sel?' selected':'')+'>'+
-   esc(label+'：'+(nameFn(x)||'未命名'))+'</option>');});}
- add('article','文章',db.articles,function(x){return x.title;});
- add('character','角色',db.encyclopediaEntries,function(x){return x.name;});
- add('book','書籍',(db.books||[]).filter(function(x){return !x.cpDatabase;}),
-  function(x){return x.title||x.name;});
- add('cp','CP',(db.books||[]).filter(function(x){return x.cpDatabase;}),
-  function(x){return x.title||x.name;});
- add('world','世界',(db.worlds||[]).filter(function(x){return x.kind!=='organization';}),
-  function(x){return x.title||x.name;});
- add('organization','百業',(db.worlds||[]).filter(function(x){return x.kind==='organization';}),
-  function(x){return x.title||x.name;});
- return opts.join('');
+function linkPools(kind){
+ if(kind==='character')return db.encyclopediaEntries||[];
+ if(kind==='book')return (db.books||[]).filter(function(x){return !x.cpDatabase;});
+ if(kind==='cp')return (db.books||[]).filter(function(x){return x.cpDatabase;});
+ if(kind==='world')return (db.worlds||[]).filter(function(x){return x.kind!=='organization';});
+ if(kind==='organization')return (db.worlds||[]).filter(function(x){return x.kind==='organization';});
+ if(kind==='article')return db.articles||[];
+ return [];
+}
+function itemName(x){return x.title||x.name||'未命名';}
+function articlesOf(kind,id){
+ return (db.articles||[]).filter(function(a){
+  if(kind==='character')return a.characterprofileId===id||a.roleId===id;
+  if(kind==='book')return a.bookId===id;
+  if(kind==='cp')return a.cpId===id;
+  if(kind==='world'||kind==='organization')return a.worldId===id;
+  return false;});
+}
+function parentOfArticle(a){
+ if(!a)return null;
+ if(a.characterprofileId)return{kind:'character',id:a.characterprofileId};
+ if(a.bookId){var b=(db.books||[]).find(function(x){return x.id===a.bookId;});
+  return{kind:b&&b.cpDatabase?'cp':'book',id:a.bookId};}
+ if(a.cpId)return{kind:'cp',id:a.cpId};
+ if(a.worldId){var w=(db.worlds||[]).find(function(x){return x.id===a.worldId;});
+  return{kind:w&&w.kind==='organization'?'organization':'world',id:a.worldId};}
+ if(a.roleId)return{kind:'character',id:a.roleId};
+ return null;
 }
 function linkLabel(t){
  if(!t.linkKind||!t.linkId)return '';
@@ -6851,7 +6862,13 @@ function renderList(v){
 }
 function renderEdit(v){
  var t=editId?todos().find(function(x){return x.id===editId;}):null;
- var sel=t&&t.linkKind&&t.linkId?t.linkKind+':'+t.linkId:'';
+ var initKind='',initTarget='',initArticle='';
+ if(t&&t.linkKind==='article'&&t.linkId){
+  var art=(db.articles||[]).find(function(x){return x.id===t.linkId;});
+  var par=parentOfArticle(art);
+  if(par){initKind=par.kind;initTarget=par.id;initArticle=t.linkId;}
+  else{initKind='article';initTarget=t.linkId;}
+ }else if(t&&t.linkKind&&t.linkId){initKind=t.linkKind;initTarget=t.linkId;}
  v.innerHTML=header('WORKSPACE / TODOS',t?'編輯待辦':'新增待辦','寫好之後，按保存就會記住。')+
   '<section class="card" style="margin-top:18px">'+
   '<div class="field"><label>標題</label><input id="todoTitle" type="text" value="'+esc(t?t.title||'':'')+'" placeholder="要做什麼？"></div>'+
@@ -6859,12 +6876,46 @@ function renderEdit(v){
   '<div class="wyw-todo-grid2"><div class="field"><label>優先級</label><select id="todoPriority" data-no-unsaved-guard="true">'+
   ['P1','P2','P3'].map(function(p){return '<option value="'+p+'"'+((t?t.priority:'P3')===p?' selected':'')+'>'+p+'</option>';}).join('')+
   '</select></div><div class="field"><label>截止日期（可不填）</label><input id="todoDue" type="date" value="'+esc(t?t.due||'':'')+'"></div></div>'+
-  '<div class="field"><label>關聯（可不選）</label><select id="todoLink" data-no-unsaved-guard="true">'+linkOptions(sel)+'</select>'+
-  '<p class="muted">也可關聯角色、書籍、世界，點待辦就能跳過去。</p></div>'+
+  '<div class="field"><label>關聯主分類（可不選）</label><select id="todoLinkKind" data-no-unsaved-guard="true">'+
+  [['','不關聯'],['character','角色'],['book','書籍'],['cp','CP'],['world','世界'],['organization','百業'],['article','文章']]
+   .map(function(x){return '<option value="'+x[0]+'"'+(initKind===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+
+  '</select></div>'+
+  '<div class="field" id="todoLinkTargetField"><label id="todoLinkTargetLabel">選哪一個</label><select id="todoLinkTarget" data-no-unsaved-guard="true"></select></div>'+
+  '<div class="field" id="todoLinkArticleField"><label>再選文章（可不選）</label><select id="todoLinkArticle" data-no-unsaved-guard="true"></select>'+
+  '<p class="muted">不選文章就只關聯到上面那個；點待辦的關聯標籤就能跳過去。</p></div>'+
   '<div style="display:flex;justify-content:space-between;gap:10px;margin-top:6px">'+
   (t?'<button type="button" class="danger" id="todoDelete">刪除</button>':'<span></span>')+
   '<span><button type="button" id="todoCancel">取消</button> '+
   '<button type="button" class="primary" id="todoSave">保存</button></span></div></section>';
+ var kindSel=v.querySelector('#todoLinkKind'),
+  targetSel=v.querySelector('#todoLinkTarget'),
+  articleSel=v.querySelector('#todoLinkArticle'),
+  targetField=v.querySelector('#todoLinkTargetField'),
+  articleField=v.querySelector('#todoLinkArticleField'),
+  targetLabel=v.querySelector('#todoLinkTargetLabel');
+ var kindLabels={character:'選哪個角色',book:'選哪本書籍',cp:'選哪個 CP',
+  world:'選哪個世界',organization:'選哪個百業',article:'選哪篇文章'};
+ function fillArticles(){
+  var kind=kindSel.value;
+  if(!kind||kind==='article'||!targetSel.value){articleField.style.display='none';return;}
+  articleField.style.display='';
+  var arts=articlesOf(kind,targetSel.value);
+  articleSel.innerHTML='<option value="">不選文章，只關聯到上面那個</option>'+
+   arts.map(function(a){return '<option value="'+esc(a.id)+'"'+
+    (initArticle===a.id?' selected':'')+'>'+esc(a.title||'未命名文章')+'</option>';}).join('');
+ }
+ function fillTargets(){
+  var kind=kindSel.value;
+  if(!kind){targetField.style.display='none';articleField.style.display='none';return;}
+  targetField.style.display='';targetLabel.textContent=kindLabels[kind]||'選哪一個';
+  targetSel.innerHTML=linkPools(kind).map(function(x){
+   return '<option value="'+esc(x.id)+'"'+(initTarget===x.id?' selected':'')+'>'+
+    esc(itemName(x))+'</option>';}).join('')||'<option value="">這裡還沒有東西</option>';
+  fillArticles();
+ }
+ kindSel.onchange=function(){initTarget='';initArticle='';fillTargets();};
+ targetSel.onchange=function(){initArticle='';fillArticles();};
+ fillTargets();
  var title=v.querySelector('#todoTitle');if(title)title.focus();
  v.querySelector('#todoCancel').onclick=function(){editId=null;renderList(v);};
  var del=v.querySelector('#todoDelete');
@@ -6875,15 +6926,17 @@ function renderEdit(v){
  v.querySelector('#todoSave').onclick=function(){
   var name=title.value.trim();
   if(!name){alert('請先填待辦標題。');title.focus();return;}
-  var link=v.querySelector('#todoLink').value;
-  var parts=link?link.split(/:(.+)/):[];
+  var linkKind=kindSel.value,linkId=targetSel.value;
+  if(linkKind&&linkKind!=='article'&&articleSel.value){
+   linkKind='article';linkId=articleSel.value;}
+  if(!linkKind)linkId='';
   var now=new Date().toISOString();
   if(!t){t={id:'todo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
    done:false,created:now};todos().push(t);}
   t.title=name;t.note=v.querySelector('#todoNote').value.trim();
   t.priority=v.querySelector('#todoPriority').value;
   t.due=v.querySelector('#todoDue').value||'';
-  t.linkKind=parts[0]||'';t.linkId=parts[1]||'';t.updated=now;
+  t.linkKind=linkKind||'';t.linkId=linkId||'';t.updated=now;
   persist();editId=null;renderList(v);};
 }
 window.renderTodos=function(v){editId=null;renderList(v);};
