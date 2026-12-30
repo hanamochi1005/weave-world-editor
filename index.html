@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="6123949481e0">
+<meta name="wyw-build" content="4a1cdd2943c6">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='6123949481e0';
+var BUILD_STAMP='4a1cdd2943c6';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7022,7 +7022,7 @@ function renderEdit(v){
   '<div class="field"><label>備註</label><textarea id="todoNote" rows="3" placeholder="補充說明（可不填）">'+esc(t?t.note||'':'')+'</textarea></div>'+
   '<div class="wyw-todo-grid2"><div class="field"><label>優先級</label><select id="todoPriority" data-no-unsaved-guard="true">'+
   [['','不排位'],['P1','P1'],['P2','P2'],['P3','P3']].map(function(p){return '<option value="'+p[0]+'"'+((t?t.priority||'':'')===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join('')+
-  '</select></div><div class="field"><label>截止日期（可不填）</label><input id="todoDue" type="date" value="'+esc(t?t.due||'':'')+'"></div></div>'+
+  '</select></div><div class="field"><label>截止日期（可不填）</label><div style="display:flex;gap:8px"><input id="todoDue" type="date" value="'+esc(t?t.due||'':'')+'" style="flex:1;min-width:0"><button type="button" id="todoDueClear">清除</button></div></div></div>'+
   '<div class="field"><label>關聯主分類（可不選）</label><button type="button" id="todoLinkKindBtn" style="width:100%;text-align:left"></button></div>'+
   '<div class="field" id="todoLinkTargetField"><label id="todoLinkTargetLabel">選哪一個</label><button type="button" id="todoLinkTargetBtn" style="width:100%;text-align:left"></button></div>'+
   '<div class="field" id="todoLinkArticleField"><label>再選文章（可不選）</label><button type="button" id="todoLinkArticleBtn" style="width:100%;text-align:left"></button>'+
@@ -7032,6 +7032,7 @@ function renderEdit(v){
   '<span><button type="button" id="todoCancel">取消</button> '+
   '<button type="button" class="primary" id="todoSave">保存</button></span></div></section>';
  document.body.appendChild(overlay);
+ overlay.querySelector('#todoDueClear').onclick=function(){overlay.querySelector('#todoDue').value='';};
  function closeEdit(){overlay.remove();editId=null;renderList(v);}
  var curKind=initKind==='article'?'':initKind,
   curTarget=initKind==='article'?'':initTarget,curArticle=initArticle;
