@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="33b52648465d">
+<meta name="wyw-build" content="f55daa3b591b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='33b52648465d';
+var BUILD_STAMP='f55daa3b591b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6873,12 +6873,12 @@ function linkContent(t){
 function openLink(t){
  if(t.linkKind==='article'){openArticle(t.linkId,false);return;}
  if(t.linkKind==='character'){page='roles';activeBook=null;activeWorld=null;
-  activeRole=null;activeEncyclopedia=t.linkId;encyclopediaEditing=false;render();window.scrollTo(0,0);return;}
+  activeRole=null;activeEncyclopedia=t.linkId;encyclopediaEditing=false;renderEncyclopediaEntry();window.scrollTo(0,0);return;}
  if(t.linkKind==='book'||t.linkKind==='cp'){page=t.linkKind==='cp'?'cpbooks':'books';
-  activeWorld=null;activeRole=null;activeEncyclopedia=null;activeBook=t.linkId;render();window.scrollTo(0,0);return;}
+  activeWorld=null;activeRole=null;activeEncyclopedia=null;activeBook=t.linkId;renderBook();window.scrollTo(0,0);return;}
  if(t.linkKind==='world'||t.linkKind==='organization'){
   page=t.linkKind==='organization'?'organizations':'worlds';
-  activeBook=null;activeRole=null;activeEncyclopedia=null;activeWorld=t.linkId;render();window.scrollTo(0,0);}
+  activeBook=null;activeRole=null;activeEncyclopedia=null;activeWorld=t.linkId;renderWorld();window.scrollTo(0,0);}
 }
 function dueChip(t){
  if(!t.due||t.done)return '';
