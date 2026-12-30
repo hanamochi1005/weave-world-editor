@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="cf7bf4bb673b">
+<meta name="wyw-build" content="b5724a8740d9">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='cf7bf4bb673b';
+var BUILD_STAMP='b5724a8740d9';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6947,9 +6947,9 @@ function renderView(v,t){
   (dateText?'<div class="meta">'+esc(dateText)+'</div>':'')+
   '<div class="note-tags"><span class="note-tag">'+esc(t.priority||'P3')+(t.priority==='P1'?' 優先':'')+'</span>'+
   (t.due?'<span class="note-tag">截止 '+esc(t.due)+'</span>':'')+
-  (link?'<button type="button" class="note-tag" data-view-link>'+esc(link)+'</button>':'')+
   '<span class="note-tag">'+(t.done?'已完成':'未完成')+'</span></div>'+
   (t.note?'<div class="inspiration-detail-content" style="white-space:pre-wrap">'+esc(t.note)+'</div>':'')+
+  (link?'<div style="margin-top:14px"><button type="button" data-view-link style="background:none;border:none;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:3px">'+esc(link)+' ›</button></div>':'')+
   '<div class="actions inspiration-detail-actions">'+
   '<button type="button" class="danger" data-view-delete>刪除待辦</button>'+
   '<button type="button" data-view-edit>編輯待辦</button></div></article></section>';
