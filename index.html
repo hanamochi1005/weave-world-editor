@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="2105c7c5ba05">
+<meta name="wyw-build" content="fdcae7ade93e">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='2105c7c5ba05';
+var BUILD_STAMP='fdcae7ade93e';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6932,22 +6932,34 @@ function openPicker(title,items,onPick,placeholder,searchable,selectedId){
 }
 function renderView(v,t){
  var overlay=document.createElement('div');
- overlay.style.cssText='position:fixed;inset:0;z-index:30000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(30,24,18,.45);box-sizing:border-box';
+ overlay.className='modal-back inspiration-modal-back';
+ overlay.style.display='flex';overlay.style.zIndex='30000';
  var link=linkLabel(t);
- overlay.innerHTML='<section class="card" style="width:min(540px,100%);max-height:88dvh;overflow:auto;box-sizing:border-box">'+
-  '<h3 style="margin-top:0">'+esc(t.title||'未命名待辦')+'</h3>'+
-  (t.note?'<p style="white-space:pre-wrap">'+esc(t.note)+'</p>':'')+
-  '<div><span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':'')+'">'+esc(t.priority||'P3')+(t.priority==='P1'?' 優先':'')+'</span>'+dueChip(t)+
-  (t.due?'<span class="wyw-todo-chip">截止 '+esc(t.due)+'</span>':'')+
-  (link?'<button type="button" class="wyw-todo-chip" data-view-link>'+esc(link)+'</button>':'')+
-  '<span class="wyw-todo-chip">'+(t.done?'已完成':'未完成')+'</span></div>'+
-  '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">'+
-  '<button type="button" data-view-close>關閉</button>'+
-  '<button type="button" class="primary" data-view-edit>編輯</button></div></section>';
+ var dateText='';
+ if(t.updated||t.created){var d=new Date(t.updated||t.created);
+  if(!isNaN(d))dateText=(d.getMonth()+1)+'/'+d.getDate()+' '+(d.getHours()<12?'上午':'下午')+
+   String(d.getHours()%12||12).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+ overlay.innerHTML='<section class="modal inspiration-modal" role="dialog" aria-modal="true">'+
+  '<div class="inspiration-modal-heading"><h3>'+esc(t.title||'未命名待辦')+'</h3>'+
+  '<button type="button" class="inspiration-modal-close" data-view-close aria-label="關閉">✕</button></div>'+
+  '<article class="inspiration-detail"><div class="eyebrow">TODO NOTE</div>'+
+  (dateText?'<div class="meta">'+esc(dateText)+'</div>':'')+
+  '<div class="note-tags"><span class="note-tag">'+esc(t.priority||'P3')+(t.priority==='P1'?' 優先':'')+'</span>'+
+  (t.due?'<span class="note-tag">截止 '+esc(t.due)+'</span>':'')+
+  (link?'<button type="button" class="note-tag" data-view-link>'+esc(link)+'</button>':'')+
+  '<span class="note-tag">'+(t.done?'已完成':'未完成')+'</span></div>'+
+  (t.note?'<div class="inspiration-detail-content" style="white-space:pre-wrap">'+esc(t.note)+'</div>':'')+
+  '<div class="actions inspiration-detail-actions">'+
+  '<button type="button" class="danger" data-view-delete>刪除待辦</button>'+
+  '<button type="button" data-view-edit>編輯待辦</button></div></article></section>';
  document.body.appendChild(overlay);
  overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();});
  overlay.querySelector('[data-view-close]').onclick=function(){overlay.remove();};
  overlay.querySelector('[data-view-edit]').onclick=function(){overlay.remove();editId=t.id;renderEdit(v);};
+ overlay.querySelector('[data-view-delete]').onclick=function(){
+  if(!confirm('確定要刪除這個待辦嗎？'))return;
+  db.todos=todos().filter(function(x){return x.id!==t.id;});
+  persist();overlay.remove();renderList(v);};
  var lb=overlay.querySelector('[data-view-link]');
  if(lb)lb.onclick=function(){overlay.remove();openLink(t);};
 }
