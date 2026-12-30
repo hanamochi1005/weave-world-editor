@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="528b909bcc57">
+<meta name="wyw-build" content="7f29f954519c">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='528b909bcc57';
+var BUILD_STAMP='7f29f954519c';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6968,8 +6968,12 @@ function renderEdit(v){
   if(par){initKind=par.kind;initTarget=par.id;initArticle=t.linkId;}
   else{initKind='article';initTarget=t.linkId;}
  }else if(t&&t.linkKind&&t.linkId){initKind=t.linkKind;initTarget=t.linkId;}
- v.innerHTML=header('WORKSPACE / TODOS',t?'編輯待辦':'新增待辦','寫好之後，按保存就會記住。')+
-  '<section class="card" style="margin-top:18px">'+
+ renderList(v);
+ var overlay=document.createElement('div');
+ overlay.className='modal-back';overlay.style.display='flex';
+ overlay.style.zIndex='30000';
+ overlay.innerHTML='<section class="modal" role="dialog" aria-modal="true" style="overflow:auto">'+
+  '<h3>'+(t?'編輯待辦':'新增待辦')+'</h3>'+
   '<div class="field"><label>標題</label><input id="todoTitle" type="text" value="'+esc(t?t.title||'':'')+'" placeholder="要做什麼？"></div>'+
   '<div class="field"><label>備註</label><textarea id="todoNote" rows="3" placeholder="補充說明（可不填）">'+esc(t?t.note||'':'')+'</textarea></div>'+
   '<div class="wyw-todo-grid2"><div class="field"><label>優先級</label><select id="todoPriority" data-no-unsaved-guard="true">'+
@@ -6985,12 +6989,12 @@ function renderEdit(v){
   '<button type="button" class="primary" id="todoSave">保存</button></span></div></section>';
  var curKind=initKind==='article'?'':initKind,
   curTarget=initKind==='article'?'':initTarget,curArticle=initArticle;
- var kindBtn=v.querySelector('#todoLinkKindBtn'),
-  targetBtn=v.querySelector('#todoLinkTargetBtn'),
-  articleBtn=v.querySelector('#todoLinkArticleBtn'),
-  targetField=v.querySelector('#todoLinkTargetField'),
-  articleField=v.querySelector('#todoLinkArticleField'),
-  targetLabel=v.querySelector('#todoLinkTargetLabel');
+ var kindBtn=overlay.querySelector('#todoLinkKindBtn'),
+  targetBtn=overlay.querySelector('#todoLinkTargetBtn'),
+  articleBtn=overlay.querySelector('#todoLinkArticleBtn'),
+  targetField=overlay.querySelector('#todoLinkTargetField'),
+  articleField=overlay.querySelector('#todoLinkArticleField'),
+  targetLabel=overlay.querySelector('#todoLinkTargetLabel');
  var kindNames={character:'角色',book:'書籍',cp:'CP',world:'世界',organization:'百業'};
  var kindLabels={character:'選擇角色',book:'選擇書籍',cp:'選擇 CP',
   world:'選擇世界',organization:'選擇百業'};
@@ -7026,14 +7030,14 @@ function renderEdit(v){
      return{id:a.id,label:a.title||'未命名文章'};})),
    function(x){curArticle=x.id;drawLink();},'搜尋文章名稱…',true,curArticle);};
  drawLink();
- var title=v.querySelector('#todoTitle');if(title)title.focus();
- v.querySelector('#todoCancel').onclick=function(){editId=null;renderList(v);};
- var del=v.querySelector('#todoDelete');
+ var title=overlay.querySelector('#todoTitle');if(title)title.focus();
+ overlay.querySelector('#todoCancel').onclick=closeEdit;
+ var del=overlay.querySelector('#todoDelete');
  if(del)del.onclick=function(){
   if(!confirm('確定要刪除這個待辦嗎？'))return;
   db.todos=todos().filter(function(x){return x.id!==t.id;});
-  persist();editId=null;renderList(v);};
- v.querySelector('#todoSave').onclick=function(){
+  persist();closeEdit();};
+ overlay.querySelector('#todoSave').onclick=function(){
   var name=title.value.trim();
   if(!name){alert('請先填待辦標題。');title.focus();return;}
   var linkKind=curKind,linkId=curTarget;
@@ -7042,11 +7046,11 @@ function renderEdit(v){
   var now=new Date().toISOString();
   if(!t){t={id:'todo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
    done:false,created:now};todos().push(t);}
-  t.title=name;t.note=v.querySelector('#todoNote').value.trim();
-  t.priority=v.querySelector('#todoPriority').value;
-  t.due=v.querySelector('#todoDue').value||'';
+  t.title=name;t.note=overlay.querySelector('#todoNote').value.trim();
+  t.priority=overlay.querySelector('#todoPriority').value;
+  t.due=overlay.querySelector('#todoDue').value||'';
   t.linkKind=linkKind||'';t.linkId=linkId||'';t.updated=now;
-  persist();editId=null;renderList(v);};
+  persist();closeEdit();};
 }
 window.renderTodos=function(v){editId=null;renderList(v);};
 })();
