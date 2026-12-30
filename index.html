@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="4b19a0eb9cd1">
+<meta name="wyw-build" content="cf7bf4bb673b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='4b19a0eb9cd1';
+var BUILD_STAMP='cf7bf4bb673b';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6942,7 +6942,7 @@ function renderView(v,t){
  overlay.innerHTML='<section class="modal inspiration-modal" role="dialog" aria-modal="true">'+
   '<div class="inspiration-modal-heading"><h3></h3>'+
   '<button type="button" class="inspiration-modal-close" data-view-close aria-label="關閉">✕</button></div>'+
-  '''<article class="inspiration-detail"><div class="eyebrow" style="text-align:right">TODO NOTE</div>'+
+  '<article class="inspiration-detail"><div class="eyebrow" style="text-align:right">TODO NOTE</div>'+
   '<h3 style="margin:0 0 10px;font:23px Georgia,serif">'+esc(t.title||'未命名待辦')+'</h3>'+
   (dateText?'<div class="meta">'+esc(dateText)+'</div>':'')+
   '<div class="note-tags"><span class="note-tag">'+esc(t.priority||'P3')+(t.priority==='P1'?' 優先':'')+'</span>'+
