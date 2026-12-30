@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="89b1532b0cfc">
+<meta name="wyw-build" content="768a8fbb9f3e">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='89b1532b0cfc';
+var BUILD_STAMP='768a8fbb9f3e';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6937,7 +6937,7 @@ function renderList(v){
  var tabs=[['all','全部'],['today','今天'],['overdue','已逾期'],['linked','已關聯']]
   .map(function(x){return '<button type="button" class="wyw-todo-tab'+(filter===x[0]?' on':'')+'" data-todo-filter="'+x[0]+'">'+x[1]+'</button>';}).join('');
  v.innerHTML=header('WORKSPACE / TODOS','待辦事項','還沒寫完的，先記在這裡。')+
-  '<section style="margin-top:18px"><div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap"><div class="wyw-todo-tabs" style="flex:1;min-width:220px">'+tabs+'</div><button type="button" class="primary" id="todoAdd">＋ 新增待辦</button></div>'+
+  '<section style="margin-top:18px"><div style="text-align:right;margin-bottom:12px"><button type="button" class="primary" id="todoAdd">＋ 新增待辦</button></div><div class="wyw-todo-tabs">'+tabs+'</div>'+
   '<div class="wyw-todo-sec">未完成 <span class="muted" style="font-weight:400">'+open.length+'</span></div>'+
   (open.length?open.map(rowHtml).join(''):'<p class="muted">這裡沒有待辦。</p>')+
   '<div class="wyw-todo-sec">已完成 <span class="muted" style="font-weight:400">'+done.length+'</span></div>'+
