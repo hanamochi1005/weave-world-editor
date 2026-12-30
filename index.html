@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="14108fcf40e2">
+<meta name="wyw-build" content="96467e12962c">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6462,7 +6462,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='14108fcf40e2';
+var BUILD_STAMP='96467e12962c';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -6894,7 +6894,7 @@ function rowHtml(t){
  return '<div class="wyw-todo-row" data-todo-open="'+esc(t.id)+'" style="cursor:pointer">'+
   '<button type="button" class="wyw-todo-check'+(t.done?' done':'')+'" data-todo-toggle="'+esc(t.id)+'" aria-label="'+(t.done?'標記未完成':'標記完成')+'">'+(t.done?'✓':'')+'</button>'+
   '<div style="min-width:0"><button type="button" class="wyw-todo-title'+(t.done?' wyw-todo-done-title':'')+'" data-todo-open-title="'+esc(t.id)+'">'+esc(t.title||'未命名待辦')+'</button>'+
-  '<div>'+(t.priority?'<span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':t.priority==='P2'?' wyw-todo-p2':'')+'">'+esc(t.priority)+(t.priority==='P1'?' 優先':'')+'</span>':'')+
+  '<div>'+(t.priority?'<span class="wyw-todo-chip'+(t.priority==='P1'?' wyw-todo-p1':t.priority==='P2'?' wyw-todo-p2':'')+'">'+esc(t.priority)+'</span>':'')+
   dueChip(t)+
   (link?'<button type="button" class="wyw-todo-chip" data-todo-link="'+esc(t.id)+'">'+esc(link)+'</button>':'')+
   '</div></div></div>';
@@ -6954,7 +6954,7 @@ function renderView(v,t){
   '<article class="inspiration-detail"><div class="eyebrow" style="text-align:right">TODO NOTE</div>'+
   '<h3 style="margin:0 0 10px;font:23px Georgia,serif">'+esc(t.title||'未命名待辦')+'</h3>'+
   (dateText?'<div class="meta">'+esc(dateText)+'</div>':'')+
-  '<div class="note-tags">'+(t.priority?'<span class="note-tag"'+(t.priority==='P1'?' style="color:#b03a2e;border-color:#e0b0a8"':t.priority==='P2'?' style="color:#c46a1b;border-color:#ecc39a"':'')+'>'+esc(t.priority)+(t.priority==='P1'?' 優先':'')+'</span>':'')+
+  '<div class="note-tags">'+(t.priority?'<span class="note-tag"'+(t.priority==='P1'?' style="color:#b03a2e;border-color:#e0b0a8"':t.priority==='P2'?' style="color:#c46a1b;border-color:#ecc39a"':'')+'>'+esc(t.priority)+'</span>':'')+
   (t.due?'<span class="note-tag">截止 '+esc(t.due)+'</span>':'')+
   '<span class="note-tag">'+(t.done?'已完成':'未完成')+'</span></div>'+
   (t.note?'<div class="inspiration-detail-content" style="white-space:pre-wrap">'+esc(t.note)+'</div>':'')+
