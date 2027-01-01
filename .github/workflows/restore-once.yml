@@ -11,7 +11,7 @@ jobs:
           fetch-depth: 0
       - name: Restore files
         run: |
-          test "$(git rev-parse --short=7 HEAD^)" = "d2b6a8c"
+          test "$(git rev-parse --short=7 HEAD^)" = "6ff1827"
           git config user.name "hanamochi1005"
           git config user.email "hanamochi1005@users.noreply.github.com"
           git checkout f79d7b8226c9b124070be392a47623919e65255b -- index.html sw.js
