@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="391444e89ac6">
+<meta name="wyw-build" content="c3442e933319">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6464,7 +6464,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='391444e89ac6';
+var BUILD_STAMP='c3442e933319';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7180,7 +7180,7 @@ function card(){
   }
   cells+='<div style="display:flex;flex-direction:column;gap:3px;flex:1">'+col+'</div>';
   var md=new Date(start);md.setDate(md.getDate()+w*7);
-  months+='<span style="flex:1;text-align:center;white-space:nowrap">'+(md.getMonth()!==lastMonth?(lastMonth=md.getMonth(),(md.getMonth()+1)+'月'):'')+'</span>';
+  months+='<span style="flex:1;text-align:left;white-space:nowrap">'+(md.getMonth()!==lastMonth?(lastMonth=md.getMonth(),(md.getMonth()===0?md.getFullYear()+'年1月':(md.getMonth()+1)+'月')):'')+'</span>';
  }
  var tk=key(today),tm=d[tk]||0;
  return '<section class="stats-chart-card" id="wyw-footprint" style="margin-top:18px">'+
