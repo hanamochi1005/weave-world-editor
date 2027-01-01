@@ -1,0 +1,21 @@
+name: restore-once
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore files
+        run: |
+          test "$(git rev-parse --short=7 HEAD^)" = "d2b6a8c"
+          git config user.name "hanamochi1005"
+          git config user.email "hanamochi1005@users.noreply.github.com"
+          git checkout f79d7b8226c9b124070be392a47623919e65255b -- index.html sw.js
+          git rm .github/workflows/restore-once.yml
+          git add index.html sw.js
+          git commit -m "還原 index.html 與 sw.js 至菜單排版加入前（f79d7b8）"
+          git push origin HEAD:main
