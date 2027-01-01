@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="9fea7b78a808">
+<meta name="wyw-build" content="cd1ddef841fd">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -4698,6 +4698,7 @@ async function buildPublicData(db){
  settings.readingByDevice=normalizedReadingGroups(src);
  if(Array.isArray(src.archiveCategories))settings.archiveCategories=src.archiveCategories;
  if(Array.isArray(src.quoteLanguageCategories))settings.quoteLanguageCategories=src.quoteLanguageCategories;
+ if(Array.isArray(src.hiddenMenuPages))settings.hiddenMenuPages=src.hiddenMenuPages;
  var out={
   books:pubBooks.concat(pubCp),
   worlds:pubWorlds.concat(pubOrgs),
@@ -6463,7 +6464,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='9fea7b78a808';
+var BUILD_STAMP='cd1ddef841fd';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7116,6 +7117,38 @@ function renderEdit(v){
   persist();closeEdit();};
 }
 window.renderTodos=function(v){editId=null;renderList(v);};
+})();
+</script>
+
+<script>
+(function(){
+var PAGES=[['home','首頁'],['observatory','源初觀測'],['books','藏書篇章'],['roles','角色織譜'],['cpbooks','命運交織'],['organizations','百業織錄'],['worlds','世界織卷'],['inspiration','零碎殘篇'],['quotes','名句收藏'],['stats','創作軌跡'],['handbook','織寫手冊']];
+function hidden(){try{return (db.settings&&db.settings.hiddenMenuPages)||[]}catch(e){return[]}}
+function ensure(){
+ var nav=document.querySelector('.settings-index-v4,nav');var dataBtn=document.querySelector('[data-settings-target="data"]');
+ if(!dataBtn||document.querySelector('[data-settings-target="menulayout"]'))return;
+ var btn=document.createElement('button');btn.className='settings-index-link';btn.type='button';
+ btn.setAttribute('data-settings-target','menulayout');
+ btn.innerHTML='<span class="index-symbol">☰</span><span><b>菜單排版</b><small>MENU LAYOUT</small></span>';
+ dataBtn.parentNode.insertBefore(btn,dataBtn);
+ var panels=document.querySelector('.settings-panels-v4');var dataSec=document.getElementById('settings-data');
+ if(panels&&dataSec){
+  var sec=document.createElement('section');sec.className='card setting-section-v4';sec.id='settings-menulayout';
+  sec.innerHTML='<div class="setting-head-v4"><div><h2>菜單排版</h2><p class="muted">勾選要對 B 版隱藏的菜單頁面，取消勾選就是公開。保存同步後 B 版照此顯示。</p></div><span class="setting-number-v4">MENU LAYOUT</span></div>'+
+   PAGES.map(function(pg){return '<label style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-menu-hide="'+pg[0]+'"'+(hidden().indexOf(pg[0])>=0?' checked':'')+' style="width:18px;height:18px"><span>'+pg[1]+'</span><span class="muted" style="margin-left:auto">對 B 版隱藏</span></label>'}).join('');
+  panels.insertBefore(sec,dataSec);
+  sec.addEventListener('change',function(e){
+   var cb=e.target.closest('[data-menu-hide]');if(!cb)return;
+   if(!db.settings)db.settings={};
+   var list=hidden().slice();var i=list.indexOf(cb.getAttribute('data-menu-hide'));
+   if(cb.checked&&i<0)list.push(cb.getAttribute('data-menu-hide'));
+   if(!cb.checked&&i>=0)list.splice(i,1);
+   db.settings.hiddenMenuPages=list;persist();
+  });
+ }
+}
+new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
+ensure();
 })();
 </script>
 
