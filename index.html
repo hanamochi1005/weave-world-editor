@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="d603b8d8d4bb">
+<meta name="wyw-build" content="23868adf2ba8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -5944,28 +5944,33 @@ function deriveArticleArea(articleId,title,preferOwner){
   // 更不顯示 OBSERVATORY。其他入口維持原還原順序。
   var ownerId=function(field){
    return article[field]||(preferOwner&&folder?folder[field]:null)||null;};
+  var withFolder=function(area,field,ownerId){
+   if(folder&&folder[field]===ownerId&&folder.name)
+    area.trail=area.trail.concat([{label:String(folder.name).toUpperCase(),area:true}]);
+   return area;};
   var characterprofileId=ownerId('characterprofileId');
   if(characterprofileId){
    var entry=findItem(data.encyclopediaEntries,characterprofileId);
-   if(entry)return makeArea('encyclopedia',entry.id,upperName(entry,'未命名角色'));
+   if(entry)return withFolder(makeArea('encyclopedia',entry.id,upperName(entry,'未命名角色')),'characterprofileId',entry.id);
   }
   var roleId=ownerId('roleId');
   if(roleId){
    var role=findItem(data.roles,roleId);
-   if(role)return makeArea('role',role.id,upperName(role,'未命名角色'));
+   if(role)return withFolder(makeArea('role',role.id,upperName(role,'未命名角色')),'roleId',role.id);
   }
   var cpId=ownerId('cpId');
   var bookId=cpId||ownerId('bookId');
   if(bookId){
    var book=findItem(data.books,bookId);
-   if(book)return makeArea(book.cpDatabase||cpId?'cp':'book',
-    book.id,upperName(book,book.cpDatabase?'未命名 CP':'未命名書籍'));
+   if(book)return withFolder(makeArea(book.cpDatabase||cpId?'cp':'book',
+    book.id,upperName(book,book.cpDatabase?'未命名 CP':'未命名書籍')),
+    book.cpDatabase||cpId?'cpId':'bookId',book.id);
   }
   var worldId=article.worldId||(folder&&folder.worldId);
   if(worldId){
    var world=findItem(data.worlds,worldId);
-   if(world)return makeArea(world.kind==='organization'?'organization':'world',
-    world.id,upperName(world,'未命名世界'));
+   if(world)return withFolder(makeArea(world.kind==='organization'?'organization':'world',
+    world.id,upperName(world,'未命名世界')),'worldId',world.id);
   }
   if(folder){
    var area=makeArea('folder',folder.id,upperName(folder,'未命名資料夾'));
@@ -6015,8 +6020,6 @@ function storeArticleArea(articleId,area){
  try{
   var state=history.state;
   if(!state||state.view!=='editor'||(articleId&&state.id!==articleId))return;
-  if(validArea(state.wywArticleArea)&&
-     !isObservatoryArea(state.wywArticleArea))return;
   var next={};
   Object.keys(state).forEach(function(k){next[k]=state[k];});
   next.wywArticleArea=cloneArea(area);
@@ -6155,7 +6158,8 @@ function enhance(){
   // 從源初觀測進來（或舊版把 OBSERVATORY 存進 history）：不用
   // OBSERVATORY，依文章所屬區域還原完整層。
   var fromObservatory=lastAreaRaw==='WORKSPACE / OBSERVATORY';
-  area=storedArticleArea(articleId);
+  var derivedNow=deriveArticleArea(articleId,title,fromObservatory);
+  area=(derivedNow&&derivedNow.kind!=='page')?derivedNow:storedArticleArea(articleId);
   if(isObservatoryArea(area)){area=null;fromObservatory=true;}
   if(!area&&lastArticleArea&&articleId&&lastArticleArea.id===articleId&&
      !isObservatoryArea(lastArticleArea.area)){
@@ -6485,7 +6489,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='d603b8d8d4bb';
+var BUILD_STAMP='23868adf2ba8';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
