@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="7a631f829f75">
+<meta name="wyw-build" content="91df2c061dc1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6485,7 +6485,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='7a631f829f75';
+var BUILD_STAMP='91df2c061dc1';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7143,7 +7143,7 @@ window.renderTodos=function(v){editId=null;renderList(v);};
 
 <script>
 (function(){
-var PAGES=[['home','首頁'],['observatory','源初觀測'],['books','藏書篇章'],['roles','角色織譜'],['cpbooks','命運交織'],['organizations','百業織錄'],['worlds','世界織卷'],['inspiration','零碎殘篇'],['quotes','名句收藏'],['stats','創作軌跡'],['handbook','織寫手冊'],['todos','待辦事項'],['gallery','圖片圖庫'],['palette','調色工坊'],['settings','偏好設定']];
+var PAGES=[['observatory','源初觀測'],['books','藏書篇章'],['roles','角色織譜'],['cpbooks','命運交織'],['organizations','百業織錄'],['worlds','世界織卷'],['inspiration','零碎殘篇'],['quotes','名句收藏'],['stats','創作軌跡'],['handbook','織寫手冊'],['todos','待辦事項'],['gallery','圖片圖庫'],['palette','調色工坊'],['settings','偏好設定']];
 function hidden(){try{var h=db.settings&&db.settings.hiddenMenuPages;return Array.isArray(h)?h:['todos','gallery','palette']}catch(e){return['todos','gallery','palette']}}
 function ensure(){
  var nav=document.querySelector('.settings-index-v4,nav');var dataBtn=document.querySelector('[data-settings-target="data"]');
