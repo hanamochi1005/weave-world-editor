@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="c630c6e9293b">
+<meta name="wyw-build" content="ba2ebf28af01">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6535,7 +6535,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='c630c6e9293b';
+var BUILD_STAMP='ba2ebf28af01';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7108,9 +7108,9 @@ function renderEdit(v){
   '<h3>'+(t?'編輯待辦':'新增待辦')+'</h3>'+
   '<div class="field"><label>標題</label><input id="todoTitle" type="text" value="'+esc(t?t.title||'':'')+'" placeholder="要做什麼？"></div>'+
   '<div class="field"><label>備註</label><textarea id="todoNote" rows="3" placeholder="補充說明（可不填）">'+esc(t?t.note||'':'')+'</textarea></div>'+
-  '<div class="wyw-todo-grid2"><div class="field"><label>優先級</label><select id="todoPriority" data-no-unsaved-guard="true">'+
-  [['','不排位'],['P1','P1'],['P2','P2'],['P3','P3']].map(function(p){return '<option value="'+p[0]+'"'+((t?t.priority||'':'')===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join('')+
-  '</select></div><div class="field"><label>截止日期（可不填）</label><div style="display:flex;gap:8px"><input id="todoDue" type="date" value="'+esc(t?t.due||'':'')+'" style="flex:1;min-width:0"><button type="button" id="todoDueClear">清除</button></div></div></div>'+
+  '<div class="field"><label>優先級</label><input type="hidden" id="todoPriority" value="'+esc(t?t.priority||'':'')+'"><div style="display:flex;gap:8px">'+
+  [['P1','P1'],['P2','P2'],['P3','P3'],['','不排位']].map(function(p){var on=(t?t.priority||'':'')===p[0];return '<button type="button" class="todo-pri-btn" data-pri="'+p[0]+'" style="flex:1;padding:12px 0;border-radius:12px;'+(on?'border:2px solid var(--accent);background:var(--accent-soft);font-weight:700':'border:1px solid var(--line);background:transparent')+'">'+p[1]+'</button>';}).join('')+
+  '</div></div><div class="wyw-todo-grid2"><div></div><div class="field"><label>截止日期（可不填）</label><div style="display:flex;gap:8px"><input id="todoDue" type="date" value="'+esc(t?t.due||'':'')+'" style="flex:1;min-width:0"><button type="button" id="todoDueClear">清除</button></div></div></div>'+
   '<div class="field"><label>關聯主分類（可不選）</label><button type="button" id="todoLinkKindBtn" style="width:100%;text-align:left"></button></div>'+
   '<div class="field" id="todoLinkTargetField"><label id="todoLinkTargetLabel">選哪一個</label><button type="button" id="todoLinkTargetBtn" style="width:100%;text-align:left"></button></div>'+
   '<div class="field" id="todoLinkArticleField"><label>再選文章（可不選）</label><button type="button" id="todoLinkArticleBtn" style="width:100%;text-align:left"></button>'+
@@ -7120,7 +7120,7 @@ function renderEdit(v){
   '<span><button type="button" id="todoCancel">取消</button> '+
   '<button type="button" class="primary" id="todoSave">保存</button></span></div></section>';
  document.body.appendChild(overlay);
- overlay.querySelector('#todoDueClear').onclick=function(){overlay.querySelector('#todoDue').value='';};
+ overlay.querySelectorAll('.todo-pri-btn').forEach(function(b){b.onclick=function(){overlay.querySelector('#todoPriority').value=b.dataset.pri;overlay.querySelectorAll('.todo-pri-btn').forEach(function(x){var on=x===b;x.style.border=on?'2px solid var(--accent)':'1px solid var(--line)';x.style.background=on?'var(--accent-soft)':'transparent';x.style.fontWeight=on?'700':'';});};});overlay.querySelector('#todoDueClear').onclick=function(){overlay.querySelector('#todoDue').value='';};
  function closeEdit(){overlay.remove();editId=null;renderList(v);}
  var curKind=initKind==='article'?'':initKind,
   curTarget=initKind==='article'?'':initTarget,curArticle=initArticle;
@@ -9968,7 +9968,7 @@ v.innerHTML=header('PREFERENCES / SETTINGS','偏好設定','調整專屬於你�
 
 </div></section>
 <section class="card setting-section-v4" id="settings-system">
-<div style="text-align:center;padding:18px 12px 22px"><div style="font-size:20px;font-weight:700;letter-spacing:3px">織寫世界</div><div style="opacity:.65;letter-spacing:4px;font-size:12px;margin:6px 0 14px">WEAVE WORLD</div><div style="display:inline-block;border:1px solid var(--line,#d8c3a5);border-radius:999px;padding:5px 16px;font-size:13px">測試版 v8.83 · <span id="lastUpdatedDate"></span> 更新</div></div></section>
+<div style="text-align:center;padding:18px 12px 22px"><div style="font-size:20px;font-weight:700;letter-spacing:3px">織寫世界</div><div style="opacity:.65;letter-spacing:4px;font-size:12px;margin:6px 0 14px">WEAVE WORLD</div><div style="display:inline-block;border:1px solid var(--line,#d8c3a5);border-radius:999px;padding:5px 16px;font-size:13px">測試版 v8.84 · <span id="lastUpdatedDate"></span> 更新</div></div></section>
 </div></div>`;
 // Settings index navigation: desktop right rail, mobile compact horizontal rail.
 const settingsIndexLinks=$$('[data-settings-target]');
