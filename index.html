@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="fabf05c547b3">
+<meta name="wyw-build" content="eed9b4e60ff4">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6535,7 +6535,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='fabf05c547b3';
+var BUILD_STAMP='eed9b4e60ff4';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7401,12 +7401,6 @@ function check(){
     el.appendChild(sp);(function(sp2,d){setTimeout(function(){sp2.style.opacity='1';sp2.style.transform='translateY(0)';},d);})(sp,idx*90);idx++;});});
   setTimeout(function(){afterShown(true);},idx*90+750);return;
  }
- if(effect==='fade'){
-  el.style.opacity='0';el.style.transition='opacity 2.4s ease';
-  requestAnimationFrame(function(){el.style.opacity='1';});
-  setTimeout(function(){afterShown(true);},2450);
-  return;
- }
  var lines=el.innerHTML.split(/<br\s*\/?>/i).map(function(x){
   var d=document.createElement('div');d.innerHTML=x;return d.textContent;});
  var total=lines.join('').length;
@@ -7431,7 +7425,7 @@ setInterval(check,300);check();
 
 <script id="wyw-welcome-effect-ui">
 (function(){
-var OPTS=[['typewriter','打字機'],['ink','墨跡暈開'],['float','逐字浮現'],['fade','淡入淡出'],['none','無特效']];
+var OPTS=[['typewriter','打字機'],['ink','墨跡暈開'],['float','逐字浮現'],['none','無特效']];
 function cur(){try{return (db.settings&&db.settings.welcomeEffect)||'typewriter'}catch(e){return'typewriter'}}
 function curMode(){try{return (db.settings&&db.settings.welcomeEnterMode)||'click'}catch(e){return'click'}}
 function curEnabled(){try{return !(db.settings&&db.settings.welcomeEnabled===false)}catch(e){return true}}
