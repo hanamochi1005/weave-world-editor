@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant" class="welcome-mode"}>
 <head>
-<meta name="wyw-build" content="27d86977af13">
+<meta name="wyw-build" content="6915d6ee479a">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F1E8D6">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -6482,7 +6482,7 @@ window.__wywRestoreRoute={restore:restore,normalizedState:normalizedState,
 // 就會卡在舊版、非關閉分頁不可——改為有上限、間隔重試的記錄：同一版
 // 最多試 6 次、每次至少隔 5 秒（等 CDN 傳播），超過 60 秒沒試過就重置，
 // 之後手動 F5 還能再試，不會無限重載也不會永久卡住。
-var BUILD_STAMP='27d86977af13';
+var BUILD_STAMP='6915d6ee479a';
 var RELOAD_KEY='wyw_build_reloaded_for';
 function stripBuildParam(){
  try{
@@ -7230,6 +7230,75 @@ document.addEventListener('click',function(e){
 });
 new MutationObserver(ensure).observe(document.documentElement,{childList:true,subtree:true});
 ensure();
+})();
+</script>
+
+<script id="wyw-share-article">
+(function(){
+'use strict';
+// 複製公開版文章網址（造物主 2027-01-02 指定）：測試版文章底部
+// 「匯出文章」右邊新增「複製網址」，複製 F 公開版專屬網址；
+// B／F 公開版打開專屬網址直接進該篇文章閱讀（上鎖文章照樣
+// 要輸密碼，不公開文章不在公開資料裡、找不到就停在首頁）。
+var PUBLIC_BASE='https://weaveworld-a1a6b.web.app/';
+function articleIdFromHash(){
+ var m=String(location.hash||'').match(/^#\/article\/(.+)$/);
+ return m?decodeURIComponent(m[1]):null;
+}
+function openShared(){
+ var id=articleIdFromHash();if(!id)return;
+ var tries=0;
+ var timer=setInterval(function(){
+  tries++;
+  var data=null;try{data=(typeof db!=='undefined'&&db)?db:null;}catch(e){}
+  var found=data&&(data.articles||[]).some(function(a){return a&&a.id===id;});
+  if(found&&typeof window.openArticle==='function'){
+   clearInterval(timer);window.openArticle(id,true);
+  }else if(tries>60)clearInterval(timer);
+ },300);
+}
+if(document.getElementById('wyw-viewer-readonly')){
+ if(document.readyState==='loading')
+  document.addEventListener('DOMContentLoaded',openShared);
+ else openShared();
+ window.addEventListener('hashchange',openShared);
+ return;
+}
+function copyText(text){
+ if(navigator.clipboard&&navigator.clipboard.writeText)
+  return navigator.clipboard.writeText(text);
+ return new Promise(function(resolve,reject){
+  var ta=document.createElement('textarea');ta.value=text;
+  ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');resolve();}
+  catch(e){reject(e);}
+  ta.remove();
+ });
+}
+function ensureButton(){
+ var exp=document.getElementById('exportArticle');
+ if(!exp||document.getElementById('copyArticleUrl'))return;
+ var btn=document.createElement('button');
+ btn.type='button';btn.id='copyArticleUrl';btn.textContent='複製網址';
+ btn.addEventListener('click',function(){
+  var id=null;
+  try{var st=history.state;if(st&&st.view==='editor')id=st.id;}catch(e){}
+  var data=null;try{data=(typeof db!=='undefined'&&db)?db:null;}catch(e){}
+  var art=data&&(data.articles||[]).filter(function(a){
+   return a&&a.id===id;})[0];
+  if(!art){alert('找不到這篇文章，無法複製網址。');return;}
+  if(art.isPublic===false||art.isPublic==='false'||art.isPublic===0){
+   alert('這篇文章未公開，公開版看不到。先把文章設為公開，再複製網址。');
+   return;
+  }
+  copyText(PUBLIC_BASE+'#/article/'+encodeURIComponent(art.id))
+   .then(function(){alert('已複製公開版網址，可以分享出去了。');})
+   .catch(function(){alert('複製失敗，請再按一次。');});
+ });
+ exp.after(btn);
+}
+setInterval(ensureButton,400);ensureButton();
 })();
 </script>
 
